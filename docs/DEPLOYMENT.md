@@ -4,7 +4,7 @@ Semua resource berada di akun Cloudflare pemilik domain `masaril.dev`.
 
 | Resource | Nama | Dibuat oleh |
 |---|---|---|
-| Database D1 | `hafalanku-db` | Claude (lewat API, setelah dikonfirmasi) → `database_id` ditulis ke `wrangler.jsonc` |
+| Database D1 | `hafalanku-db` (region APAC, id `72724992-fcf3-4150-9928-e1f2e59bea8c`) | Claude (lewat API, sudah dibuat) |
 | Worker | `hafalanku` | Otomatis pada deploy pertama Workers Builds |
 | Custom domain | `hafalanku.masaril.dev` | Otomatis pada deploy (dideklarasikan di `wrangler.jsonc` → `routes[].custom_domain`) |
 | Cron Trigger | `17 19 * * *` (02:17 WIB) | Otomatis pada deploy |
