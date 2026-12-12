@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { DEFAULT_TAFSIR, isTafsirSource, type TafsirSourceId } from "../../shared/tafsir";
 
 /** Preferensi tampilan per perangkat (localStorage), §10.3. */
 export type ArabicSize = "S" | "M" | "L" | "XL";
@@ -56,4 +57,27 @@ export function useViewPrefs(): [ViewPrefs, (patch: Partial<ViewPrefs>) => void]
     window.dispatchEvent(new Event(EVENT));
   }, []);
   return [prefs, update];
+}
+
+/* Sumber tafsir terakhir dipilih (§4.7), per perangkat. */
+const TAFSIR_KEY = "hafalanku:tafsir";
+
+export function useTafsirSource(): [TafsirSourceId, (s: TafsirSourceId) => void] {
+  const [source, setSource] = useState<TafsirSourceId>(() => {
+    try {
+      const v = localStorage.getItem(TAFSIR_KEY);
+      return isTafsirSource(v) ? v : DEFAULT_TAFSIR;
+    } catch {
+      return DEFAULT_TAFSIR;
+    }
+  });
+  const update = useCallback((s: TafsirSourceId) => {
+    try {
+      localStorage.setItem(TAFSIR_KEY, s);
+    } catch {
+      /* abaikan */
+    }
+    setSource(s);
+  }, []);
+  return [source, update];
 }

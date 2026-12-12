@@ -100,6 +100,13 @@ equran.id. Surat yang pernah dibuka tersimpan permanen di D1, jadi tetap tampil 
 kedaluwarsa atau equran.id sedang tidak bisa diakses. Untuk memperbarui satu surat dari sumber:
 `npx wrangler d1 execute hafalanku-db --remote --command "DELETE FROM quran_surah WHERE surah = N"`.
 
+Tafsir: sama, lewat tabel D1 `quran_tafsir` (migrasi 0005), satu baris per kelompok ayat. Al-Mukhtashar
+dan As-Sa'di diambil per ayat dari `raw.githubusercontent.com/spa5k/tafsir_api/<versi>` (versi dikunci di
+`src/shared/tafsir.ts`), Kemenag per surat dari equran.id. Untuk mengambil ulang tafsir satu surat:
+`npx wrangler d1 execute hafalanku-db --remote --command "DELETE FROM quran_tafsir WHERE source = 'saadi' AND surah = N"`
+(cache edge 30 hari tetap berlaku sampai kedaluwarsa). Saat menaikkan versi dataset, jalankan
+`node scripts/gen-tafsir-groups.mjs` dan hapus baris sumber terkait.
+
 ### Uji login pertama (mulai Tahap 2)
 
 1. Pastikan langkah 3 (Email Sending) dan langkah 4 (secret) sudah selesai.

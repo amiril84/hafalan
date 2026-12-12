@@ -16,7 +16,7 @@ describe("migrasi D1", () => {
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations' ORDER BY name",
     ).all<{ name: string }>();
     expect(results.map((r) => r.name)).toEqual([
-      "ayat_progress", "hafalan_requests", "invites", "master_hafalan", "otp_codes", "quran_surah",
+      "ayat_progress", "hafalan_requests", "invites", "master_hafalan", "otp_codes", "quran_surah", "quran_tafsir",
       "sessions", "user_hafalan", "user_master_items", "users",
     ]);
   });

@@ -5,6 +5,7 @@ import { formatHafalan, formatRangeLabel, isFullSurah, rangeSlug, type AyatRange
 import { getSurah } from "../../shared/surahs";
 import type { HafalanItem, HafalanStatus, RequestCard } from "../../shared/types";
 import { formatDate } from "../lib/format";
+import type { Queue } from "../lib/player";
 import { cx } from "./ui";
 
 export const STATUS_LABEL: Record<HafalanStatus, string> = { belum: "Belum", proses: "Proses", hafal: "Sudah hafal" };
@@ -88,6 +89,17 @@ function SurahTitle({ surah }: { surah: number }) {
 }
 
 export const hafalanPath = (r: AyatRange) => `/hafalan/${r.surah}/${rangeSlug(r)}`;
+
+/** Antrian audio satu hafalan (§6); key yang sama dipakai Detail dan Tafsir agar mini-player menyatu. */
+export function hafalanQueue(r: AyatRange): Queue {
+  return {
+    key: `${r.surah}/${rangeSlug(r)}`,
+    surah: r.surah,
+    surahName: getSurah(r.surah)?.name ?? `Surat ${r.surah}`,
+    path: hafalanPath(r),
+    tracks: Array.from({ length: r.ayatEnd - r.ayatStart + 1 }, (_, i) => ({ n: r.ayatStart + i })),
+  };
+}
 
 /** "Ayat 183–188 · 6 ayat" atau "Satu surat · 30 ayat". */
 export function rangeLine(r: AyatRange & { ayatCount: number }) {

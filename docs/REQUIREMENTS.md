@@ -320,8 +320,12 @@ Form yang sama dipakai oleh **user** (mengajukan permintaan) dan **admin** (mena
 
 **Pilihan sumber tafsir**: segmented control **Al-Mukhtashar** (default) · **As-Sa'di** · **Kemenag**. Pilihan terakhir diingat di perangkat.
 
+**Ayat yang dibahas bersama**: sebagian sumber membahas beberapa ayat sekaligus (As-Sa'di paling sering, misal Al-Baqarah 1–5). Di halaman muncul keterangan *"As-Sa'di membahas ayat 1–5 sekaligus"*, dan rentang ini ikut ditulis saat menyalin. Jika sumber memang tidak memuat tafsir untuk suatu ayat (As-Sa'di 72:11), halaman menampilkan *"… tidak memuat penjelasan untuk ayat ini. Coba sumber tafsir lain."*
+
+Kutipan Arab di dalam teks tafsir memakai font mushaf.
+
 **Kontrol**:
-- Toggle **"Tafsir saja"**: menyembunyikan teks Arab dan terjemahan.
+- Toggle **"Tafsir saja"**: menyembunyikan teks Arab dan terjemahan. Di ponsel tampil sebagai tombol ikon agar toolbar muat satu baris.
 - **Salin Tafsir**: menyalin teks tafsir beserta keterangan sumber.
 - **Salin Semua**: menyalin teks Arab, terjemahan, dan tafsir dengan format:
   ```
@@ -522,12 +526,15 @@ Ketentuan:
 | **Tafsir As-Sa'di** (*Taisir al-Karim ar-Rahman*, Syaikh Abdurrahman as-Sa'di) | Menengah; bahasanya mudah dan banyak faedah | Dataset terbuka `spa5k/tafsir_api`, edisi `id-tafsir-as-saadi` |
 | **Tafsir Kemenag RI** (Tahlili) | Resmi Kementerian Agama; panjang dan detail | equran.id `/tafsir/{nomor}` |
 
-Data tafsir dari `spa5k/tafsir_api` diambil per ayat via `raw.githubusercontent.com` atau jsDelivr.
+Data tafsir dari `spa5k/tafsir_api` diambil per ayat via `raw.githubusercontent.com`, dari rilis yang **dikunci** (`TAFSIR_API_VERSION` di `src/shared/tafsir.ts`, saat ini `v1.2.3`) agar teks tidak berubah diam-diam. File per surat As-Sa'di bisa ±1,8 MB (Al-Baqarah), terlalu berat untuk diurai di Worker, jadi diambil per ayat. Pembagian ayat yang dibahas bersama dan daftar ayat tanpa tafsir dihitung sekali dari rilis tersebut oleh `scripts/gen-tafsir-groups.mjs` menjadi `src/shared/tafsir-groups.ts` (hanya dipakai Worker). Jalankan ulang skrip itu bila versi dinaikkan.
+
+Tafsir Kemenag hanya tersedia per surat di equran.id (`/tafsir/{nomor}`, ±0,67 MB untuk Al-Baqarah), jadi satu surat diambil sekaligus dan pengelompokannya dihitung dari teks yang sama berurutan.
 
 ### 9.3 Caching
 
 - Worker berperan sebagai *proxy* data Qur'an dan tafsir di `/api/quran/*`.
 - Respons disimpan dengan **Cache API** (TTL 30 hari) dan header `Cache-Control` untuk browser, karena teks Qur'an dan tafsir tidak berubah.
+- Di belakang Cache API ada **salinan permanen di D1**: teks ayat di `quran_surah` (per surat) dan tafsir di `quran_tafsir` (per kelompok ayat). Setelah pengambilan pertama, aplikasi tidak bergantung lagi pada sumber hulu. Data hanya disimpan permanen bila lengkap.
 - Daftar 114 surat (nama Latin, nama Arab, arti, jumlah ayat, tempat turun) **dibundel statis** di aplikasi. Ini dipakai untuk pemilih surat, validasi rentang, dan tampilan card tanpa memanggil API.
 - File audio diproksikan Worker di `/api/audio/*` dan disimpan di Cache API selama 1 tahun, karena file per ayat tidak berubah. Proxy ini diperlukan agar audio bisa diunduh lebih dulu (CDN equran tidak mengirim header CORS) dan agar perpindahan antar-ayat mulus (§6).
 
@@ -658,6 +665,25 @@ CREATE TABLE ayat_progress (
   ayat          INTEGER NOT NULL,
   memorized_at  INTEGER NOT NULL,
   PRIMARY KEY (user_id, surah, ayat)
+);
+
+-- Salinan permanen data Qur'an (§9.3), diisi otomatis saat pertama dibuka
+CREATE TABLE quran_surah (                         -- migrasi 0004
+  surah       INTEGER PRIMARY KEY CHECK (surah BETWEEN 1 AND 114),
+  data        TEXT NOT NULL,                       -- JSON SurahText
+  ayat_count  INTEGER NOT NULL,
+  source      TEXT NOT NULL DEFAULT 'equran.id/api/v2',
+  fetched_at  INTEGER NOT NULL
+);
+CREATE TABLE quran_tafsir (                        -- migrasi 0005
+  source      TEXT NOT NULL CHECK (source IN ('mukhtashar','saadi','kemenag')),
+  surah       INTEGER NOT NULL CHECK (surah BETWEEN 1 AND 114),
+  ayat_from   INTEGER NOT NULL,                    -- kelompok ayat yang dibahas bersama
+  ayat_to     INTEGER NOT NULL,
+  text        TEXT NOT NULL,
+  fetched_at  INTEGER NOT NULL,
+  PRIMARY KEY (source, surah, ayat_from),
+  CHECK (ayat_to >= ayat_from)
 );
 ```
 

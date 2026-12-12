@@ -11,6 +11,7 @@ import { MasterPage } from "./pages/Master";
 import { NotFound } from "./pages/NotFound";
 import { Placeholder } from "./pages/Placeholder";
 import { Register } from "./pages/Register";
+import { TafsirPage } from "./pages/Tafsir";
 
 export const router = createBrowserRouter([
   { path: "/", element: <Landing /> },
@@ -24,7 +25,7 @@ export const router = createBrowserRouter([
       { path: "/master", element: <MasterPage /> },
       { path: "/ajukan", element: <Placeholder title="Ajukan hafalan" stage={7} /> },
       { path: "/hafalan/:surah/:range", element: <DetailPage /> },
-      { path: "/hafalan/:surah/:range/tafsir/:ayat", element: <Placeholder title="Tafsir ayat" stage={6} /> },
+      { path: "/hafalan/:surah/:range/tafsir/:ayat", element: <TafsirPage /> },
       {
         path: "/admin",
         element: <AdminOnly />,

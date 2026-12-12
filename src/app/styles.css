@@ -134,6 +134,13 @@
     text-align: right;
     font-feature-settings: "calt", "liga";
   }
+  /* Kutipan Arab di dalam teks tafsir (§4.7). */
+  .arabic-inline {
+    font-family: var(--font-arabic);
+    font-size: 1.2em;
+    line-height: 1.6;
+    unicode-bidi: isolate;
+  }
   /* Baris ayat panjang: lewati render yang di luar layar (§13.5). */
   .ayat-row {
     content-visibility: auto;
