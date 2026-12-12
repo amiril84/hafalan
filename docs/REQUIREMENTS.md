@@ -6,7 +6,7 @@
 | **Tanggal** | 12 Desember 2026 |
 | **URL produksi** | `https://hafalanku.masaril.dev` |
 | **Repository** | `github.com/amiril84/hafalan` |
-| **Status** | Menunggu 2 keputusan — lihat [§14 Keputusan Terbuka](#14-keputusan-terbuka) |
+| **Status** | Tema & tafsir sudah diputuskan; model hafalan per-user sedang dirancang ulang (lihat §14) |
 
 ---
 
@@ -240,9 +240,11 @@ Form dirancang agar tidak penuh di iPhone:
    - Kolom pencarian yang menerima nama Latin dengan pencarian longgar ("baqarah", "al baqoroh"), nomor ("2"), atau nama Arab.
    - Daftar 114 surat: nomor, nama Latin, nama Arab, jumlah ayat.
 2. **Rentang ayat**, muncul setelah surat dipilih:
-   - Segmented control: **Satu ayat** | **Rentang**.
-   - Input angka **Dari** dan **Sampai** dengan tombol − / +, otomatis dibatasi 1…jumlah ayat surat.
-   - Dalam mode Rentang, nilai *Sampai* tidak boleh lebih kecil dari *Dari*.
+   - Segmented control dengan tiga mode: **Satu ayat** | **Rentang** | **Satu surat**.
+   - **Satu ayat**: satu input angka **Ayat**.
+   - **Rentang**: input angka **Dari** dan **Sampai** dengan tombol − / +, otomatis dibatasi 1…jumlah ayat surat. Nilai *Sampai* tidak boleh lebih kecil dari *Dari*.
+   - **Satu surat**: tanpa input; otomatis ayat 1 sampai ayat terakhir surat, misal "Al-Mulk 1–30 · 30 ayat".
+   - Pada surat panjang, daftar ayat di Detail Hafalan dirender bertahap (*virtualized*) agar tetap ringan.
    - Di iPhone, input memakai `inputmode="numeric"` agar keyboard angka yang muncul.
 3. **Pratinjau**: ringkasan "Al-Baqarah 183–188 · 6 ayat" dan potongan teks Arab ayat pertama.
 4. **Validasi**:
@@ -355,7 +357,7 @@ Yang **tidak** tersedia sebagai data terbuka yang andal:
 - **Ibnu Katsir** versi Bahasa Indonesia (hanya ada versi Arab/Inggris).
 - **Tafsir Al-Misbah** (Quraish Shihab), karena terikat hak cipta penerbit.
 
-**Rekomendasi**: tampilkan ketiga sumber sebagai tab, dengan **Al-Mukhtashar** sebagai default. Lihat §14 untuk keputusan akhir.
+**Keputusan**: ketiga sumber ditampilkan sebagai tab, dengan **Al-Mukhtashar** sebagai default.
 
 Data tafsir dari `spa5k/tafsir_api` diambil per ayat via `raw.githubusercontent.com` atau jsDelivr, lalu di-cache dengan cara yang sama seperti §7.2.
 
@@ -536,7 +538,21 @@ Seeding dijalankan sebagai migrasi D1 (`migrations/0002_seed_hafalan.sql`) yang 
 ### 11.3 UI & Tampilan
 
 - Tampilan *polished*: tipografi rapi, ruang lega, transisi halus (≤ 200 ms), dan menghormati `prefers-reduced-motion`.
-- Tema warna mengikuti mockup yang dipilih (§14). Mode **Terang/Gelap** mengikuti pengaturan sistem, dengan opsi manual.
+- Tema warna: **Tema A — Hijau Emas Klasik**.
+
+  | Token | Terang | Keterangan |
+  |---|---|---|
+  | `primary` | `#0F3D2E` | Hijau zamrud: header, tombol utama, badge nomor surat |
+  | `accent` | `#C9A227` | Emas: logo, ornamen, tombol Admin (`#F2D27A`) |
+  | `bg` | `#F6F1E4` | Krem: latar halaman |
+  | `surface` | `#FFFDF7` | Card, border `#E7DEC7` |
+  | `text` / `muted` | `#1F2A24` / `#56625B` | Teks utama / sekunder |
+  | Status *Sudah hafal* | `#1B6B44` di atas `#E1F0E6` | — |
+  | Status *Proses* | `#86600A` di atas `#FBEDC4` | — |
+  | Status *Belum* | `#5B6470` di atas `#ECEEF0` | — |
+
+- Header memakai ornamen garis bintang segi-8 yang samar, sesuai mockup.
+- Mode **Gelap** adalah turunan Tema A: latar hijau sangat gelap, card hijau gelap, dan aksen emas. Mode gelap mengikuti pengaturan sistem, dengan opsi manual.
 - Ikon memakai satu set ikon garis yang konsisten, misal Lucide.
 - Font Latin: **Plus Jakarta Sans**.
 
@@ -662,8 +678,9 @@ hafalan/
 
 | # | Hal | Opsi | Rekomendasi |
 |---|---|---|---|
-| K1 | **Sumber tafsir** | (a) Kemenag saja · (b) Al-Mukhtashar saja · (c) As-Sa'di saja · (d) beberapa sumber sebagai tab | **(d)** Ketiganya sebagai tab, default Al-Mukhtashar |
-| K2 | **Tema warna** | A Hijau Emas Klasik · B Teal Modern · C Malam Teduh (lihat mockup) | Menunggu pilihan. Mode gelap tetap tersedia apa pun pilihannya. |
+| K1 | **Sumber tafsir** | ✅ **Diputuskan**: ketiganya (Kemenag, Al-Mukhtashar, As-Sa'di) sebagai tab, default Al-Mukhtashar | — |
+| K2 | **Tema warna** | ✅ **Diputuskan**: Tema A — Hijau Emas Klasik (§11.3) | — |
+| K3 | **Hafalan per-user, permintaan tambah hafalan dengan approval admin, dan Master Hafalan** | Sedang dirancang ulang | Menunggu jawaban pertanyaan lanjutan |
 
 ---
 
