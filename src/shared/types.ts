@@ -106,3 +106,77 @@ export interface HafalanDetailResponse {
   position: number;
   total: number;
 }
+
+/* ───────────────────────── Permintaan & admin (Tahap 7) ───────────────────────── */
+
+export type RequestStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+/** Permintaan hafalan milik user (Permintaan saya, §4.8). */
+export interface UserRequest {
+  id: string;
+  surah: number;
+  ayatStart: number;
+  ayatEnd: number;
+  ayatCount: number;
+  status: RequestStatus;
+  reason: string | null;
+  addedToMaster: boolean;
+  createdAt: number;
+  decidedAt: number | null;
+}
+
+/** Rentang singkat (untuk daftar tumpang tindih). */
+export interface RangeRef {
+  surah: number;
+  ayatStart: number;
+  ayatEnd: number;
+}
+
+/** Hasil POST /api/requests. */
+export interface CreateRequestResponse {
+  result: "pending" | "added_from_master";
+  request?: UserRequest;
+}
+
+/** Permintaan di tab Admin → Permintaan (§5.3). */
+export interface AdminRequest extends UserRequest {
+  user: { id: string; name: string; email: string };
+  /** Item Master yang beririsan dengan rentang ini. */
+  overlapsMaster: RangeRef[];
+  /** true jika rentangnya sama persis dengan item Master. */
+  inMaster: boolean;
+}
+
+export interface AdminUserSummary {
+  id: string;
+  name: string;
+  email: string;
+  role: "admin" | "user";
+  status: "active" | "disabled";
+  createdAt: number;
+  invite: { code: string; label: string | null } | null;
+  lastSeenAt: number | null;
+  lastDevice: string | null;
+  followsMaster: boolean;
+  /** x/y ayat dan hafalan selesai a/b (§5.5). */
+  progress: { memorized: number; ayat: number; hafal: number; items: number };
+  pendingRequests: number;
+}
+
+export interface AdminSession {
+  key: string;
+  deviceLabel: string | null;
+  deviceType: string | null;
+  country: string | null;
+  city: string | null;
+  createdAt: number;
+  lastSeenAt: number;
+  active: boolean;
+}
+
+export interface AdminUserDetail {
+  user: AdminUserSummary;
+  sessions: AdminSession[];
+  items: HafalanItem[];
+  requests: UserRequest[];
+}

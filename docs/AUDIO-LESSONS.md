@@ -86,22 +86,31 @@ Tidak semua sambungan menghasilkan klik keras: Al-Mulk 1–10 nyaris bersih tanp
 
 **Yang sudah otomatis:** rentang apa pun di satu surat langsung bisa memakai Putar Semua dan pengulangan putaran. Form Tambah Hafalan tidak perlu kode audio baru.
 
-**Yang WAJIB dikerjakan sebelum mode "Satu surat" atau rentang panjang dirilis:**
+**Rentang panjang dan mode "Satu surat" (Tahap 7):**
 
-- [ ] **Ukuran rentang panjang.** Total audio satu surat bisa besar:
+- [x] **Ukuran rentang panjang.** Total audio satu surat bisa besar:
 
   | Surat | as-Sudais (192 kbps) | asy-Syuraim (128 kbps) |
   |---|---|---|
   | Al-Baqarah (286 ayat) | ±137 MB | ±80 MB |
   | Rentang 7 ayat (contoh Ali 'Imran 130–136) | ±2 MB | ±1,1 MB |
 
-  Perilaku saat ini (`buildJob` di `src/app/lib/player.ts`): seluruh rentang diunduh sekaligus (4 paralel) dan dipecah per bagian (4 MB pertama, lalu 16 MB). Bagian lama baru dilepas ketika pindah bagian dan total sudah > 64 MB. Untuk satu surat panjang, ini berarti unduhan ratusan MB lewat data seluler dan risiko memori habis di iPhone. Sebelum rilis:
-  - Unduh **bertahap**: hanya sampai ±2 bagian di depan posisi putar, dan lanjutkan saat posisi mendekat.
-  - Lepas (`URL.revokeObjectURL`) bagian yang sudah lewat. Saat putaran ke-2 dimulai, bangun ulang dari awal.
-  - Pertimbangkan menampilkan perkiraan ukuran unduhan untuk rentang besar.
-- [ ] **Tes E2E multi-bagian.** Saat ini belum ada tes E2E yang memutar lebih dari satu bagian, karena fixture nada terlalu kecil untuk mencapai 4 MB. Jadikan ukuran bagian bisa diatur untuk tes, lalu uji: perpindahan bagian tanpa jeda, sorotan ayat, ⏮/⏭ lintas bagian, putaran ke-2, dan galat unduh di tengah.
-- [ ] **Uji di iPhone** untuk satu surat panjang: layar terkunci 30+ menit, kontrol di layar kunci, dan pemakaian memori.
-- [ ] Rentang tetap **dalam satu surat**. Gabungan dan tabel waktu per ayat dibuat per surat.
+  Perilaku sekarang (`buildJob` di `src/app/lib/player.ts`, konstanta `AUDIO_DEFAULTS`):
+  - Rentang dipecah per bagian: 4 MB pertama (agar cepat mulai), lalu 16 MB.
+  - Unduhan **bertahap**: paling banyak 2 bagian siap di depan posisi putar (`ahead`). Unduhan menunggu sampai posisi putar mendekat, dan tidak berjalan selama audio dijeda jauh di belakang.
+  - Setelah total > 64 MB (`keep`), bagian yang sudah lewat dilepas (`URL.revokeObjectURL`).
+  - ⏮/⏭ ke ayat yang bagiannya sudah dilepas, atau melompat jauh di depan unduhan (> 8 ayat), membangun ulang job **mulai dari ayat tujuan**. Tidak mengunduh ulang dari ayat 1.
+  - Putaran ke-2 memakai ulang bagian yang masih ada. Bila ada yang sudah dilepas, dibangun ulang dari awal.
+  - "Coba lagi" setelah galat unduh melanjutkan dari ayat yang gagal.
+  - Form Ajukan menampilkan catatan "audio diunduh bertahap" untuk rentang > 50 ayat. Perkiraan ukuran unduhan tidak ditampilkan (ukuran per ayat sangat bervariasi).
+- [x] **Tes E2E multi-bagian** (`tests/e2e/audio.spec.ts`, describe "Tahap 7"). Ukuran bagian bisa diperkecil lewat `window.__HK_AUDIO = { firstPart, part, keep, ahead }`, sehingga 30 nada pendek (Al-Mulk 1–30) menjadi >8 bagian. Yang diuji:
+  - Unduhan bertahap: saat dijeda di awal, kurang dari 20 ayat terunduh dan ayat 30 belum.
+  - Urutan dan sorotan ayat naik terus di tiap putaran, sampai ayat 30.
+  - Bagian lama dilepas, dan putaran ke-2 dibangun ulang.
+  - ⏮ lintas bagian yang sudah dilepas mengunduh ulang lalu lanjut berurutan.
+  - Galat unduh di ayat 12: berhenti di ayat itu, dan "Coba lagi" melanjutkan tanpa mengunduh dari awal.
+- [ ] **Uji di iPhone** untuk satu surat panjang (dilakukan pengguna setelah rilis Tahap 7): layar terkunci 30+ menit, kontrol di layar kunci, dan pemakaian memori.
+- [x] Rentang tetap **dalam satu surat**: form Ajukan hanya memilih satu surat, dan API memvalidasi rentang per surat. Gabungan dan tabel waktu per ayat dibuat per surat.
 
 **Sebelum menambah qari baru:**
 

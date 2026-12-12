@@ -1,4 +1,4 @@
-import { Library, LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
+import { Inbox, Library, LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
 import { Link } from "react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "../lib/auth";
@@ -68,6 +68,16 @@ export function AccountMenu() {
             >
               <Library size={18} aria-hidden="true" />
               Master Hafalan
+            </Link>
+          )}
+          {me.role !== "admin" && (
+            <Link
+              to="/permintaan"
+              onClick={() => setOpen(false)}
+              className="flex min-h-12 items-center gap-3 border-b border-border px-4 font-semibold hover:bg-bg"
+            >
+              <Inbox size={18} aria-hidden="true" />
+              Permintaan saya
             </Link>
           )}
           <div className="border-b border-border px-4 py-3">

@@ -23,6 +23,14 @@ export default defineConfig({
     { name: "setup", testMatch: /.*\.setup\.ts/, use: { ...devices["Desktop Chrome"] } },
     { name: "iphone", use: { ...devices["iPhone 15"], browserName: "chromium" }, dependencies: ["setup"] },
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, dependencies: ["setup"] },
+    // Tes yang mengubah Master Hafalan bersama (*.last.ts): setelah semua tes lain, satu per satu.
+    {
+      name: "desktop-last",
+      testMatch: /.*\.last\.ts/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+      dependencies: ["iphone", "desktop"],
+    },
+    { name: "iphone-last", testMatch: /.*\.last\.ts/, use: { ...devices["iPhone 15"], browserName: "chromium" }, dependencies: ["desktop-last"] },
   ],
   webServer: {
     // DB E2E selalu dimulai bersih. DEV_OUTBOX=1 → email OTP ditampung di /api/__dev/outbox (hanya localhost).

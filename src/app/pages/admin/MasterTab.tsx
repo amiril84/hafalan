@@ -1,4 +1,5 @@
-import { Trash2, Users } from "lucide-react";
+import { Plus, Trash2, Users } from "lucide-react";
+import { Link } from "react-router";
 import { useState } from "react";
 import { getSurah } from "../../../shared/surahs";
 import type { AdminMasterItem } from "../../../shared/types";
@@ -7,18 +8,27 @@ import { Alert, Button } from "../../components/ui";
 import { useApi } from "../../lib/useApi";
 import { AdminDeleteDialog } from "../Home";
 
-/** Tab Master Hafalan (§5.2). Tombol "Tambah ke Master" hadir bersama form di Tahap 7. */
+/** Tab Master Hafalan (§5.2). */
 export function AdminMasterTab() {
   const { data, error, reload } = useApi<{ items: AdminMasterItem[] }>("/admin/master");
   const [deleting, setDeleting] = useState<AdminMasterItem | null>(null);
   const total = data?.items.reduce((n, x) => n + x.ayatCount, 0) ?? 0;
   return (
     <section aria-labelledby="master-title" className="flex flex-col gap-4">
-      <div>
-        <h2 id="master-title" className="text-lg font-extrabold">
-          Master Hafalan
-        </h2>
-        <p className="text-sm text-muted">{data ? `${data.items.length} hafalan · ${total} ayat` : "Memuat…"}</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="master-title" className="text-lg font-extrabold">
+            Master Hafalan
+          </h2>
+          <p className="text-sm text-muted">{data ? `${data.items.length} hafalan · ${total} ayat` : "Memuat…"}</p>
+        </div>
+        <Link
+          to="/ajukan?dari=admin"
+          className="inline-flex h-11 flex-none items-center gap-2 rounded-full bg-primary px-4 text-[15px] font-bold text-primary-ink hover:brightness-110 dark:bg-accent dark:text-[#0F3D2E]"
+        >
+          <Plus size={18} aria-hidden="true" />
+          Tambah ke Master
+        </Link>
       </div>
       {error && <Alert>{error}</Alert>}
       <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2" data-testid="admin-master-list">

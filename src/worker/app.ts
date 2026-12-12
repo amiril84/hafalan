@@ -4,6 +4,8 @@ import { devOutboxEnabled, readOutbox } from "./lib/dev-outbox";
 import { checkOrigin, loadSession, requireAdmin } from "./middleware/auth";
 import { adminInvites } from "./routes/admin/invites";
 import { adminMaster } from "./routes/admin/master";
+import { adminRequests } from "./routes/admin/requests";
+import { adminUsers } from "./routes/admin/users";
 import { audio } from "./routes/audio";
 import { auth } from "./routes/auth";
 import { hafalan } from "./routes/hafalan";
@@ -13,6 +15,7 @@ import { master } from "./routes/master";
 import { me } from "./routes/me";
 import { progress } from "./routes/progress";
 import { quran } from "./routes/quran";
+import { requests } from "./routes/requests";
 
 export const app = new Hono<AppEnv>().basePath("/api");
 
@@ -40,11 +43,14 @@ app.route("/master", master);
 app.route("/progress", progress);
 app.route("/quran", quran);
 app.route("/audio", audio);
+app.route("/requests", requests);
 
 const admin = new Hono<AppEnv>();
 admin.use("*", requireAdmin);
 admin.route("/invites", adminInvites);
 admin.route("/master", adminMaster);
+admin.route("/requests", adminRequests);
+admin.route("/users", adminUsers);
 app.route("/admin", admin);
 
 // Khusus pengembangan lokal/E2E: lihat email yang "terkirim" (lihat lib/dev-outbox.ts).

@@ -6,6 +6,7 @@ import { LogoMark } from "./Logo";
 
 /** Induk logis sebuah path, dipakai tombol Kembali saat halaman dibuka langsung dari link (§7). */
 export function parentPath(pathname: string): string {
+  if (pathname.startsWith("/admin/pengguna/")) return "/admin/pengguna";
   if (pathname.startsWith("/admin/")) return "/admin";
   const parts = pathname.split("/").filter(Boolean);
   if (parts[0] === "hafalan" && parts.length > 3) return `/${parts.slice(0, 3).join("/")}`;
@@ -52,10 +53,10 @@ export function TopBar() {
           {me?.role === "admin" && (
             <Link
               to="/admin"
-              className="relative inline-flex h-9 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-[13px] font-bold text-[#0F3D2E]"
+              className="relative inline-flex h-9 items-center gap-1.5 rounded-full bg-accent-soft px-3.5 text-[13px] font-bold text-[#0F3D2E] max-sm:size-11 max-sm:justify-center max-sm:px-0"
             >
-              <ShieldCheck size={15} aria-hidden="true" />
-              Admin
+              <ShieldCheck size={17} aria-hidden="true" />
+              <span className="max-sm:sr-only">Admin</span>
               {me.pendingRequests > 0 && (
                 <span
                   className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-rejected px-1 text-[11px] font-bold text-white"

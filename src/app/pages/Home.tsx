@@ -2,7 +2,7 @@ import { BookOpenCheck, ChevronRight, Library, ListPlus, Plus, Send, Sparkles } 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { formatHafalan, rangeSlug } from "../../shared/hafalan";
-import type { HafalanItem, HafalanListResponse, HafalanStatus } from "../../shared/types";
+import type { HafalanItem, HafalanListResponse, HafalanStatus, RequestCard } from "../../shared/types";
 import { Dialog } from "../components/Dialog";
 import { CardSkeleton, HafalanCard, ProgressBar, RequestCardView } from "../components/Hafalan";
 import { HeaderOrnament } from "../components/Logo";
@@ -164,6 +164,7 @@ function Beranda({
   const [params, setParams] = useSearchParams();
   const [addOpen, setAddOpen] = useState(false);
   const [deleting, setDeleting] = useState<HafalanItem | null>(null);
+  const [cancelling, setCancelling] = useState<RequestCard | null>(null);
   const navigate = useNavigate();
 
   const pendingCount = data?.requests.filter((r) => r.status === "pending").length ?? 0;
@@ -259,7 +260,7 @@ function Beranda({
                   onDelete={() => setDeleting(data.items[e.idx]!)}
                 />
               ) : (
-                <RequestCardView key={e.key} req={data.requests[e.idx]!} />
+                <RequestCardView key={e.key} req={data.requests[e.idx]!} action={<RequestAction req={data.requests[e.idx]!} onCancel={setCancelling} onDone={reload} />} />
               ),
             )}
         </ul>
@@ -282,6 +283,7 @@ function Beranda({
       </button>
 
       <AddSheet open={addOpen} onClose={() => setAddOpen(false)} />
+      <CancelRequestDialog req={cancelling} onClose={() => setCancelling(null)} onDone={reload} />
       {isAdmin ? (
         <AdminDeleteDialog item={deleting} onClose={() => setDeleting(null)} onDeleted={reload} />
       ) : (
@@ -327,6 +329,81 @@ function AddSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
         <Option to="/master" icon={<Library size={20} aria-hidden="true" />} title="Dari Master Hafalan" text="Langsung masuk, tanpa persetujuan." />
         <Option to="/ajukan" icon={<Send size={19} aria-hidden="true" />} title="Ajukan hafalan baru" text="Perlu persetujuan admin." />
       </div>
+    </Dialog>
+  );
+}
+
+/** Aksi di card permintaan: Batalkan (menunggu) atau Tutup (ditolak). */
+function RequestAction({ req, onCancel, onDone }: { req: RequestCard; onCancel: (r: RequestCard) => void; onDone: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  if (req.status === "pending")
+    return (
+      <button type="button" onClick={() => onCancel(req)} className="w-fit text-sm font-bold text-muted underline-offset-4 hover:text-ink hover:underline">
+        Batalkan permintaan
+      </button>
+    );
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      className="w-fit"
+      loading={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await api(`/requests/${req.id}/dismiss`, { method: "POST" });
+          await onDone();
+        } catch (err) {
+          toast(err instanceof ApiError ? err.message : "Gagal menutup.", "error");
+          setBusy(false);
+        }
+      }}
+    >
+      Tutup
+    </Button>
+  );
+}
+
+function CancelRequestDialog({ req, onClose, onDone }: { req: RequestCard | null; onClose: () => void; onDone: () => Promise<void> }) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  return (
+    <Dialog
+      open={!!req}
+      onClose={onClose}
+      title={req ? `Batalkan permintaan ${formatHafalan(req)}?` : ""}
+      initialFocusRef={cancelRef}
+      footer={
+        <>
+          <Button ref={cancelRef} variant="secondary" onClick={onClose}>
+            Tidak
+          </Button>
+          <Button
+            variant="danger"
+            loading={busy}
+            onClick={async () => {
+              if (!req) return;
+              setBusy(true);
+              try {
+                await api(`/requests/${req.id}`, { method: "DELETE" });
+                toast("Permintaan dibatalkan.");
+                await onDone();
+              } catch (err) {
+                toast(err instanceof ApiError ? err.message : "Gagal membatalkan.", "error");
+              } finally {
+                setBusy(false);
+                onClose();
+              }
+            }}
+          >
+            Batalkan permintaan
+          </Button>
+        </>
+      }
+    >
+      <p className="text-[15px] text-muted">Permintaan akan ditarik dari antrean admin.</p>
     </Dialog>
   );
 }

@@ -68,3 +68,50 @@ export function otpEmail(to: string, code: string, purpose: "login" | "register"
 }
 
 export { esc as escapeHtml };
+
+/** Kirim email di latar belakang (§8): aksi tidak menunggu, kegagalan hanya dicatat di log. */
+export function sendInBackground(env: Cloudflare.Env, ctx: { waitUntil(p: Promise<unknown>): void } | null, msg: OutgoingEmail): void {
+  const p = mailer.send(env, msg).catch((err) => console.error("Email gagal dikirim", { subject: msg.subject, err: String(err) }));
+  try {
+    ctx?.waitUntil(p);
+  } catch {
+    /* tanpa ExecutionContext (mis. tes unit): biarkan berjalan */
+  }
+}
+
+const p = (html: string) => `<p style="margin:0 0 16px">${html}</p>`;
+
+/** Email ke admin: ada permintaan hafalan baru (§8). */
+export function newRequestEmail(to: string, appUrl: string, userName: string, title: string, ayat: number): OutgoingEmail {
+  const link = `${appUrl}/admin/permintaan`;
+  const html = layout(
+    "Permintaan hafalan baru",
+    `${p("Assalamu'alaikum,")}${p(`<strong>${esc(userName)}</strong> mengajukan hafalan baru:`)}
+<p style="margin:0 0 16px;font-size:20px;font-weight:800;color:#0F3D2E">${esc(title)} <span style="font-size:15px;font-weight:600;color:#56625B">· ${ayat} ayat</span></p>
+${p("Tinjau permintaan ini di halaman Admin.")}${button(link, "Buka Admin → Permintaan")}`,
+  );
+  const text = `Assalamu'alaikum,\n\n${userName} mengajukan hafalan baru:\n${title} · ${ayat} ayat\n\nTinjau di Admin → Permintaan:\n${link}\n\n— Hafalan Ku`;
+  return { to, subject: `Permintaan hafalan baru: ${title} dari ${userName}`, html, text };
+}
+
+/** Email ke user: permintaan disetujui (§8). */
+export function approvedEmail(to: string, name: string, title: string, link: string, addedToMaster: boolean): OutgoingEmail {
+  const extra = addedToMaster ? " Hafalan ini juga ditambahkan ke Master Hafalan." : "";
+  const html = layout(
+    "Permintaan hafalan disetujui",
+    `${p(`Assalamu'alaikum ${esc(name)},`)}${p(`Alhamdulillah, permintaan hafalanmu <strong>${esc(title)}</strong> sudah disetujui admin dan kini ada di daftar hafalanmu.${esc(extra)}`)}${button(link, "Mulai menghafal")}`,
+  );
+  const text = `Assalamu'alaikum ${name},\n\nAlhamdulillah, permintaan hafalanmu ${title} sudah disetujui admin dan kini ada di daftar hafalanmu.${extra}\n\nMulai menghafal:\n${link}\n\n— Hafalan Ku`;
+  return { to, subject: `Permintaan hafalanmu disetujui: ${title}`, html, text };
+}
+
+/** Email ke user: permintaan ditolak, beserta alasan bila ada (§8). */
+export function rejectedEmail(to: string, name: string, title: string, reason: string | null, link: string): OutgoingEmail {
+  const why = reason ? `<p style="margin:0 0 16px;padding:12px 16px;border-left:4px solid #C9A227;background:#F6F1E4">Alasan: ${esc(reason)}</p>` : "";
+  const html = layout(
+    "Permintaan hafalan belum disetujui",
+    `${p(`Assalamu'alaikum ${esc(name)},`)}${p(`Mohon maaf, permintaan hafalanmu <strong>${esc(title)}</strong> belum disetujui admin.`)}${why}${p("Kamu tetap bisa memilih hafalan dari Master Hafalan atau mengajukan rentang lain.")}${button(link, "Buka Beranda")}`,
+  );
+  const text = `Assalamu'alaikum ${name},\n\nMohon maaf, permintaan hafalanmu ${title} belum disetujui admin.${reason ? `\nAlasan: ${reason}` : ""}\n\nKamu tetap bisa memilih hafalan dari Master Hafalan atau mengajukan rentang lain.\n${link}\n\n— Hafalan Ku`;
+  return { to, subject: `Permintaan hafalanmu belum disetujui: ${title}`, html, text };
+}

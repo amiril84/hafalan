@@ -235,3 +235,129 @@ test.describe("Tahap 5 — Audio", () => {
     await ctx.close();
   });
 });
+
+/** Hafalan pribadi panjang (Al-Mulk 1–30) lewat permintaan + persetujuan admin (API). */
+async function longHafalan(browser: import("@playwright/test").Browser, info: TestInfo) {
+  const { ADMIN_STATE, deviceContext } = await import("./helpers");
+  const user = await newUser(browser, info);
+  const headers = { Origin: String(info.project.use.baseURL) };
+  const r = await user.page.request.post("/api/requests", { data: { surah: 67, ayatStart: 1, ayatEnd: 30 }, headers });
+  expect(r.status()).toBe(201);
+  const { request } = (await r.json()) as { request: { id: string } };
+  const actx = await deviceContext(browser, info, ADMIN_STATE);
+  expect((await actx.request.post(`/api/admin/requests/${request.id}/approve`, { data: { addToMaster: false }, headers })).status()).toBe(200);
+  await actx.close();
+  return user;
+}
+
+/** Bagian kecil agar 30 nada pendek menjadi banyak bagian; audio diputar 3× lebih cepat. */
+async function smallParts(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __HK_AUDIO: object; __revoked: number };
+    w.__HK_AUDIO = { firstPart: 12_000, part: 20_000, keep: 40_000, ahead: 2 };
+    w.__revoked = 0;
+    const revoke = URL.revokeObjectURL.bind(URL);
+    URL.revokeObjectURL = (u: string) => {
+      w.__revoked++;
+      revoke(u);
+    };
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      this.defaultPlaybackRate = 3;
+      this.playbackRate = 3;
+      return play.call(this);
+    };
+  });
+}
+
+const count = (hits: string[], n: number) => hits.filter((h) => h === `sudais/67/${n}`).length;
+
+test.describe("Tahap 7 — Audio rentang panjang (AUDIO-LESSONS §5)", () => {
+  test("multi-bagian: unduh bertahap, pindah bagian berurutan, bagian lama dilepas, putaran ke-2, ⏮ lintas bagian", async ({ browser }, info) => {
+    test.setTimeout(90_000);
+    const { ctx, page } = await longHafalan(browser, info);
+    const hits = await stubAudio(ctx);
+    await smallParts(page);
+    await hookPlay(page);
+    await page.goto("/hafalan/67/1-30");
+    await expect(page.getByTestId("ayat")).toHaveCount(30);
+    await page.getByTestId("repeat-toolbar").click(); // 2 putaran
+
+    await recordPlayer(page);
+    await page.getByRole("button", { name: "Putar Semua", exact: true }).click();
+    const mp = page.getByTestId("mini-player");
+    await expect(mp).toHaveAttribute("data-status", "playing");
+    await mp.getByRole("button", { name: "Jeda", exact: true }).click();
+    await page.waitForTimeout(1000);
+    // Unduhan bertahap: hanya beberapa bagian di depan posisi putar yang diunduh.
+    const early = hits.filter((h) => h.startsWith("sudais/67/")).length;
+    expect(early).toBeGreaterThan(2);
+    expect(early).toBeLessThan(20);
+    expect(count(hits, 30)).toBe(0);
+
+    await mp.getByRole("button", { name: "Putar", exact: true }).click();
+    await expect(mp).toHaveAttribute("data-status", "finished", { timeout: 60_000 });
+    await expect(mp).toHaveAttribute("data-ayat", "30");
+    await expect(mp).toContainText("putaran 2/2");
+
+    // Urutan ayat naik tanpa loncat mundur di tiap putaran; setiap putaran sampai ayat 30.
+    const seq = await playedSequence(page);
+    for (const rep of [1, 2]) {
+      const ns = seq.filter((x) => x.endsWith(`:${rep}`)).map((x) => Number(x.split(":")[0]));
+      expect(ns[0]).toBe(1);
+      expect(ns.at(-1)).toBe(30);
+      expect(ns).toEqual([...ns].sort((a, b) => a - b));
+      expect(ns.length).toBeGreaterThan(20); // sorotan mengikuti hampir setiap ayat walau diputar cepat
+    }
+    // Banyak bagian (blob) terbentuk dan bagian yang sudah lewat dilepas; putaran ke-2 dibangun ulang.
+    const blobs = new Set((await playedSrcs(page)).filter((u) => u.startsWith("blob:")));
+    expect(blobs.size).toBeGreaterThan(8);
+    expect(await page.evaluate(() => (window as unknown as { __revoked: number }).__revoked)).toBeGreaterThan(3);
+    expect(count(hits, 1)).toBe(2);
+    expect(count(hits, 30)).toBe(2);
+
+    // ⏮ lintas bagian yang sudah dilepas: dibangun ulang dari ayat tujuan lalu lanjut berurutan.
+    await page.getByRole("button", { name: "Putar Semua", exact: true }).click();
+    await expect(mp).toHaveAttribute("data-ayat", /^(1[5-9]|2\d)$/, { timeout: 30_000 });
+    await mp.getByRole("button", { name: "Jeda", exact: true }).click();
+    const at = Number(await mp.getAttribute("data-ayat"));
+    const before = [...hits];
+    await recordPlayer(page);
+    for (let i = 0; i < 10; i++) await mp.getByRole("button", { name: "Ayat sebelumnya" }).click();
+    await expect(mp).toHaveAttribute("data-status", "playing");
+    await page.waitForTimeout(1500);
+    const after = (await playedSequence(page)).map((x) => Number(x.split(":")[0]));
+    const target = Math.min(...after);
+    expect(target).toBeLessThanOrEqual(at - 7);
+    expect(count(hits, target)).toBeGreaterThan(count(before, target)); // bagian lama memang diunduh ulang
+    const from = after.indexOf(target);
+    expect(after.slice(from)).toEqual([...after.slice(from)].sort((x, y) => x - y)); // lalu lanjut berurutan
+    expect(after.at(-1)!).toBeGreaterThan(target);
+    await mp.getByRole("button", { name: "Berhenti" }).click();
+    await ctx.close();
+  });
+
+  test("galat unduh di tengah rentang panjang: berhenti di ayat itu, Coba lagi melanjutkan", async ({ browser }, info) => {
+    test.setTimeout(60_000);
+    const { ctx, page } = await longHafalan(browser, info);
+    const hits = await stubAudio(ctx);
+    let failures = 0;
+    await ctx.route("**/api/audio/*/67/12", (route) => {
+      if (failures++ < 2) return route.abort("failed"); // unduhan + 1 percobaan ulang gagal
+      return route.fallback();
+    });
+    await smallParts(page);
+    await page.goto("/hafalan/67/1-30");
+    await page.getByRole("button", { name: "Putar Semua", exact: true }).click();
+    const mp = page.getByTestId("mini-player");
+    await expect(mp).toHaveAttribute("data-status", "error", { timeout: 30_000 });
+    await expect(mp).toHaveAttribute("data-ayat", "12");
+    await expect(mp).toContainText("Audio gagal dimuat, coba lagi");
+    await page.getByRole("button", { name: "Coba lagi" }).click();
+    await expect(mp).toHaveAttribute("data-status", "playing");
+    await expect(mp).toHaveAttribute("data-status", "finished", { timeout: 30_000 });
+    await expect(mp).toHaveAttribute("data-ayat", "30");
+    expect(count(hits, 1)).toBe(1); // tidak mengunduh ulang dari awal
+    await ctx.close();
+  });
+});

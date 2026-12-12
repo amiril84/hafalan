@@ -15,6 +15,7 @@
 | 1.0 | Draf awal. Satu daftar hafalan yang sama untuk semua pengguna. |
 | 1.1 | Setiap pengguna punya daftar hafalan sendiri; daftar admin menjadi **Master Hafalan** yang bisa diikuti; user bisa mengajukan hafalan baru dengan approval admin; notifikasi email; mode tambah "Satu surat"; Tema A; tiga sumber tafsir. |
 | 1.1a | Tafsir As-Sa'di dihapus atas permintaan pengguna; tinggal Al-Mukhtashar (default) dan Kemenag (migrasi 0006). |
+| 1.1b | Tahap 7: form Ajukan/Tambah ke Master, tab Permintaan & Pengguna, email notifikasi, audio rentang panjang diunduh bertahap. |
 
 ---
 
@@ -309,6 +310,12 @@ Form yang sama dipakai oleh **user** (mengajukan permintaan) dan **admin** (mena
    - User: **Ajukan**. Muncul toast "Permintaan dikirim ke admin", dan card *Menunggu persetujuan* tampil di Beranda. Email terkirim ke admin (§8).
    - Admin: **Tambahkan ke Master**. Hafalan langsung tampil di Beranda admin dan semua pengikut Master.
 
+Catatan implementasi (Tahap 7):
+- Form berada di `/ajukan`. Parameter `?surah=N` memilih surat sejak awal, dan `?dari=admin` mengembalikan admin ke tab Master setelah menyimpan.
+- Pencarian surat: `searchSurahs()` di `src/shared/surah-search.ts`. Artikel "al-/an-/asy-…", tanda baca, huruf ganda, dan variasi ejaan (o/a, q/k, sy/sh, th, dz…) diabaikan, sehingga "al baqoroh", "kahfi", dan "toha" tetap ketemu.
+- Validasi langsung di form (sudah di daftar, sama dengan Master, sudah diajukan, tumpang tindih) memakai data `/api/hafalan` dan `/api/master`. Server tetap memeriksa ulang semuanya.
+- Riwayat permintaan user ada di `/permintaan` (menu akun → **Permintaan saya**). Permintaan menunggu bisa dibatalkan dari card di Beranda atau dari halaman itu.
+
 ### 4.7 Halaman Tafsir (`/hafalan/:surat/:rentang/tafsir/:ayat`)
 
 **Header**: "Tafsir QS. {Surat} [{no}]: {ayat}".
@@ -439,6 +446,8 @@ Catatan teknis:
 - Info perangkat diambil dari User-Agent dan *Client Hints* jika tersedia.
 - Safari tidak mengirim model iPhone yang spesifik, jadi yang tampil cukup "iPhone".
 - *Akses terakhir* diperbarui paling sering setiap 5 menit per sesi agar penulisan ke DB tetap hemat.
+- Detail pengguna ada di `/admin/pengguna/:id`. Akun admin (sesuai `ADMIN_EMAIL`) tidak bisa dinonaktifkan, dan admin tidak bisa "mengeluarkan" sesinya sendiri dari sini; untuk itu gunakan **Keluar**.
+- **Nonaktifkan** langsung menolak semua sesi user, karena status diperiksa di setiap permintaan. Sesi tidak dicabut, sehingga **Aktifkan** memulihkannya. Untuk memaksa login ulang, pakai **Keluarkan dari semua perangkat**.
 
 ---
 
@@ -769,7 +778,7 @@ Semua di bawah `/api`, berformat JSON. Endpoint selain auth mewajibkan sesi. End
 | POST | `/api/admin/master` | `{surah, ayatStart, ayatEnd, force?}` → tambah ke Master |
 | GET | `/api/admin/master/:id/impact` | Jumlah pengguna yang terdampak jika item dihapus |
 | DELETE | `/api/admin/master/:id` | Hapus dari Master |
-| GET | `/api/admin/requests?status=` | Daftar permintaan |
+| GET | `/api/admin/requests?status=` | Daftar permintaan (`pending` default, `approved`, `rejected`, `all` tanpa yang dibatalkan) beserta jumlah per status |
 | POST | `/api/admin/requests/:id/approve` | `{addToMaster: boolean}` → setujui |
 | POST | `/api/admin/requests/:id/reject` | `{reason?}` → tolak |
 | GET / POST | `/api/admin/invites` | Daftar / buat undangan |

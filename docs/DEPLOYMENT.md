@@ -118,4 +118,14 @@ Jika kode tidak datang: buka **Observability** dan cari log `OTP email gagal dik
 `hafalanku.masaril.dev` belum selesai diverifikasi di Email Sending. Jika halaman menampilkan
 "Terjadi kesalahan pada server", kemungkinan secret `OTP_PEPPER` belum diisi.
 
+### Notifikasi permintaan (mulai Tahap 7)
+
+Email notifikasi memakai Email Sending yang sama dengan OTP, dari alamat `EMAIL_FROM`:
+- permintaan baru dikirim ke `ADMIN_EMAIL`;
+- keputusan Setujui/Tolak dikirim ke email pengguna.
+
+Email dikirim di latar belakang (`ctx.waitUntil`). Jika gagal, aksi tetap berhasil, dan log mencatat
+`Email gagal dikirim` beserta subjeknya. Jika `ADMIN_EMAIL` kosong, log mencatat
+`ADMIN_EMAIL belum diisi` dan email ke admin tidak dikirim. Tidak ada secret atau migrasi baru untuk Tahap 7.
+
 Log Worker: **Workers & Pages → hafalanku → Observability** (logs aktif lewat `observability.enabled`).

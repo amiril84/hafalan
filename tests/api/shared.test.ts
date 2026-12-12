@@ -46,3 +46,30 @@ describe("helper rentang", () => {
     expect(list.sort(compareRange).map((r) => `${r.surah}:${r.ayatStart}`)).toEqual(["2:183", "2:255", "3:1"]);
   });
 });
+
+describe("Pencarian surat longgar (§4.6)", async () => {
+  const { searchSurahs } = await import("../../src/shared/surah-search");
+  const top = (q: string) => searchSurahs(q)[0]?.number;
+  it.each([
+    ["baqarah", 2],
+    ["al baqoroh", 2],
+    ["Al-Baqarah", 2],
+    ["ali imron", 3],
+    ["yaa siin", 36],
+    ["kahfi", 18],
+    ["toha", 20],
+    ["thaha", 20],
+    ["ar rohman", 55],
+    ["al-waqi'ah", 56],
+    ["al ikhlash", 112],
+    ["nas", 114],
+    ["sapi", 2],
+    ["67", 67],
+    ["البقرة", 2],
+  ])("%s → surat %i", (q, n) => expect(top(q)).toBe(n));
+  it("kosong → 114 surat; tidak ketemu → kosong; nomor → yang diawali angka itu", () => {
+    expect(searchSurahs("")).toHaveLength(114);
+    expect(searchSurahs("xyzwv")).toEqual([]);
+    expect(searchSurahs("11").map((s) => s.number)).toEqual([11, 110, 111, 112, 113, 114]);
+  });
+});

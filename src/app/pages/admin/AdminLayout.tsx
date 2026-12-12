@@ -46,13 +46,3 @@ export function AdminLayout() {
     </div>
   );
 }
-
-/** Tab yang belum dibangun pada tahap ini. */
-export function AdminPlaceholder({ title, stage }: { title: string; stage: number }) {
-  return (
-    <div className="rounded-2xl border border-dashed border-pending-border bg-surface p-6 text-center text-muted">
-      <p className="font-bold text-ink">{title}</p>
-      <p className="mt-1 text-sm">Tab ini dibangun di Tahap {stage}.</p>
-    </div>
-  );
-}

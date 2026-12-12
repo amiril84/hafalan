@@ -15,11 +15,19 @@ export { GAP_SECONDS };
 
 export type Repeat = 1 | 2 | 3;
 export const REPEATS: Repeat[] = [1, 2, 3];
-/** Bagian pertama Putar Semua dibatasi agar cepat mulai; hafalan panjang dipecah per bagian. */
-const FIRST_PART_BYTES = 4 * 1024 * 1024;
-const PART_BYTES = 16 * 1024 * 1024;
-/** Di atas batas ini, bagian yang sudah lewat dibuang dari memori (dibangun ulang di putaran berikutnya). */
-const KEEP_BYTES = 64 * 1024 * 1024;
+/**
+ * Ukuran bagian Putar Semua (docs/AUDIO-LESSONS.md §5). Bagian pertama kecil agar cepat mulai;
+ * hafalan panjang dipecah per bagian dan diunduh BERTAHAP: paling banyak `ahead` bagian siap
+ * di depan posisi putar. Di atas `keep` byte, bagian yang sudah lewat dilepas dari memori.
+ * Tes E2E dapat mengecilkan angka ini lewat `window.__HK_AUDIO` agar banyak bagian terbentuk.
+ */
+const AUDIO_DEFAULTS = { firstPart: 4 * 1024 * 1024, part: 16 * 1024 * 1024, keep: 64 * 1024 * 1024, ahead: 2 };
+function audioConfig(): typeof AUDIO_DEFAULTS {
+  const o = (globalThis as { __HK_AUDIO?: Partial<typeof AUDIO_DEFAULTS> }).__HK_AUDIO;
+  return { ...AUDIO_DEFAULTS, ...o };
+}
+/** Lompatan lebih jauh dari ini di depan unduhan → bangun ulang dari ayat tujuan. */
+const REACH_AHEAD = 8;
 
 export interface Track {
   n: number;
@@ -288,10 +296,19 @@ interface Part {
 }
 interface Job {
   id: number;
+  /** Indeks ayat pertama yang dibangun job ini (0, atau ayat tujuan setelah lompat/⏮). */
+  from: number;
+  /** Indeks ayat yang sedang/berikutnya diunduh. */
+  next: number;
+  /** Indeks pertama yang belum masuk bagian mana pun. */
+  flushedTo: number;
   parts: Part[];
   bytes: number;
   done: boolean;
   error: boolean;
+  cfg: typeof AUDIO_DEFAULTS;
+  /** Dibangunkan saat posisi putar berpindah (unduhan bertahap sedang menunggu). */
+  wake: (() => void) | null;
 }
 
 const all: {
@@ -310,9 +327,27 @@ async function fetchBuffer(url: string): Promise<ArrayBuffer> {
   return res.arrayBuffer();
 }
 
-/** Unduh semua ayat berurutan (4 sekaligus) dan bangun bagian-bagian MP3 gabungan. */
-function buildJob(q: Queue, qari: QariId): Job {
-  const job: Job = { id: ++jobSeq, parts: [], bytes: 0, done: false, error: false };
+/** Jumlah bagian siap yang seluruhnya berada di depan posisi putar. */
+function partsAhead(job: Job): number {
+  const pos = all.want ?? state.index;
+  return job.parts.filter((p) => p.url && p.segs[0]!.index > pos).length;
+}
+
+function wakeJob() {
+  const w = all.job?.wake;
+  if (w) {
+    all.job!.wake = null;
+    w();
+  }
+}
+
+/**
+ * Unduh ayat berurutan mulai `from` (4 sekaligus) dan bangun bagian-bagian MP3 gabungan.
+ * Unduhan berhenti sementara bila sudah ada `ahead` bagian siap di depan posisi putar.
+ */
+function buildJob(q: Queue, qari: QariId, from = 0): Job {
+  const cfg = audioConfig();
+  const job: Job = { id: ++jobSeq, from, next: from, flushedTo: from, parts: [], bytes: 0, done: false, error: false, cfg, wake: null };
   const urls = q.tracks.map((t) => audioUrl(qari, q.surah, t.n));
   const pending = new Map<number, Promise<ArrayBuffer>>();
   const ensure = (i: number) => {
@@ -327,12 +362,18 @@ function buildJob(q: Queue, qari: QariId): Job {
       const url = URL.createObjectURL(new Blob(r.parts as BlobPart[], { type: "audio/mpeg" }));
       job.parts.push({ url, bytes: r.bytes, segs: r.segments.map((s, k) => ({ ...s, index: items[k].index })) });
       job.bytes += r.bytes;
+      job.flushedTo = items.at(-1)!.index + 1;
       items = [];
       size = 0;
       onPartsChanged(job);
     };
     try {
-      for (let i = 0; i < urls.length; i++) {
+      await Promise.resolve(); // tunggu sampai job ini terpasang di all.job
+      for (let i = from; i < urls.length; i++) {
+        // Unduhan bertahap: sebelum memulai bagian baru, tunggu sampai posisi putar mendekat.
+        while (!items.length && all.job === job && partsAhead(job) >= cfg.ahead) await new Promise<void>((r) => (job.wake = r));
+        if (all.job !== job) return; // dibatalkan
+        job.next = i;
         for (let k = i; k < i + 4; k++) ensure(k);
         const buf = await pending.get(i)!;
         pending.delete(i);
@@ -341,9 +382,10 @@ function buildJob(q: Queue, qari: QariId): Job {
         items.push({ n: q.tracks[i].n, index: i, mp3 });
         size += mp3.data.length;
         if (all.want !== null) set({ preparing: { done: i + 1, total: urls.length } });
-        if (size >= (job.parts.length === 0 ? FIRST_PART_BYTES : PART_BYTES)) flush();
+        if (size >= (job.parts.length === 0 ? cfg.firstPart : cfg.part)) flush();
       }
       flush();
+      job.next = urls.length;
       job.done = true;
     } catch {
       if (all.job !== job) return;
@@ -357,6 +399,11 @@ function buildJob(q: Queue, qari: QariId): Job {
 
 function revokeJob(job: Job | null) {
   job?.parts.forEach((p) => p.url && URL.revokeObjectURL(p.url));
+  if (job) {
+    job.parts.forEach((p) => (p.url = ""));
+    job.wake?.();
+    job.wake = null;
+  }
 }
 
 function cancelAll() {
@@ -394,12 +441,13 @@ function startPart(k: number, seekTo = 0) {
   set({ index: idx, preparing: null, status: "loading", finished: false });
   setSrc(el(), part.url);
   // Bagian lama tidak disimpan bila hafalannya sangat panjang.
-  if (job.bytes > KEEP_BYTES) {
+  if (job.bytes > job.cfg.keep) {
     for (let i = 0; i < k; i++) {
       if (job.parts[i].url) URL.revokeObjectURL(job.parts[i].url);
       job.parts[i].url = "";
     }
   }
+  wakeJob();
 }
 
 /** Mulai/lanjut Putar Semua di ayat ke-index. Dipanggil dari ketukan user. */
@@ -408,9 +456,16 @@ function goAll(index: number, opts: { rebuild?: boolean } = {}) {
   if (!q) return;
   const a = el();
   inGap = false;
-  if (opts.rebuild || !all.job || (all.job.error && partOf(all.job, index) < 0)) {
-    revokeJob(all.job);
-    all.job = buildJob(q, state.qari);
+  const job = all.job;
+  // Bangun ulang dari ayat tujuan bila bagiannya sudah dilepas, berada sebelum awal job,
+  // jauh di depan unduhan, atau unduhan sudah berhenti (selesai/galat) tanpa memuatnya.
+  const stale =
+    !!job &&
+    partOf(job, index) < 0 &&
+    (index < job.from || index < job.flushedTo || index > job.next + REACH_AHEAD || job.done || job.error);
+  if (opts.rebuild || !job || stale) {
+    revokeJob(job);
+    all.job = buildJob(q, state.qari, index);
   }
   set({ mode: "all", index, finished: false });
   const k = partOf(all.job!, index);
@@ -425,6 +480,7 @@ function goAll(index: number, opts: { rebuild?: boolean } = {}) {
   }
   // Belum siap: putar hening dulu agar iOS mengizinkan pemutaran setelah unduhan selesai.
   all.want = index;
+  wakeJob();
   set({ status: "loading", preparing: { done: 0, total: q.tracks.length } });
   setSrc(a, silenceUrl());
 }
@@ -442,12 +498,13 @@ function onAllEnded() {
   }
   if (!job.done && !job.error) {
     all.want = lastIdx + 1;
+    wakeJob();
     set({ status: "loading", preparing: { done: lastIdx + 1, total: state.queue?.tracks.length ?? 0 } });
     return;
   }
   if (state.rep < state.rounds) {
     set({ rep: state.rep + 1 });
-    if (job.parts[0]?.url && job.done) return startPart(0);
+    if (job.from === 0 && job.parts[0]?.url && job.done) return startPart(0);
     all.job = null;
     return goAll(0, { rebuild: true });
   }
