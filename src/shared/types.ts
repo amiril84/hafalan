@@ -79,3 +79,30 @@ export function hafalanStatus(memorized: number, total: number): HafalanStatus {
   if (memorized >= total) return "hafal";
   return "proses";
 }
+
+export interface Ayat {
+  /** Nomor ayat dalam surat. */
+  n: number;
+  arab: string;
+  latin: string;
+  /** Terjemahan Kemenag (bahasa Indonesia). */
+  id: string;
+  /** URL audio murattal as-Sudais (equran `audio["03"]`). */
+  audio: string;
+}
+
+export interface SurahText {
+  surah: number;
+  ayat: Ayat[];
+}
+
+export interface HafalanDetailResponse {
+  item: HafalanItem;
+  /** Nomor ayat (dalam rentang) yang sudah ditandai hafal. */
+  memorizedAyat: number[];
+  prev: { surah: number; ayatStart: number; ayatEnd: number } | null;
+  next: { surah: number; ayatStart: number; ayatEnd: number } | null;
+  /** Posisi dalam daftar user (1-based) dan jumlahnya. */
+  position: number;
+  total: number;
+}

@@ -129,6 +129,25 @@
     text-align: right;
     font-feature-settings: "calt", "liga";
   }
+  /* Baris ayat panjang: lewati render yang di luar layar (§13.5). */
+  .ayat-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 260px;
+  }
+  /* Mode Murajaah: teks Arab diburamkan sampai diketuk (§4.4). */
+  .murajaah-hidden {
+    filter: blur(9px);
+    user-select: none;
+  }
+  .pop {
+    animation: pop 220ms ease-out;
+  }
+}
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.18); }
+  100% { transform: scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {

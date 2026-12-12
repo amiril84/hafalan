@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { formatHafalan, parseRangeSlug, validateRange } from "../../shared/hafalan";
-import type { HafalanListResponse, RequestCard } from "../../shared/types";
+import type { HafalanDetailResponse, HafalanListResponse, RequestCard } from "../../shared/types";
 import type { AppEnv } from "../env";
-import { loadUserList, rangeKey, summarize } from "../lib/hafalan";
+import { loadProgress, loadUserList, rangeKey, summarize } from "../lib/hafalan";
 import { fail } from "../lib/http";
 import { requireAuth } from "../middleware/auth";
 
@@ -46,13 +46,38 @@ hafalan.get("/", async (c) => {
   return c.json(body);
 });
 
+function parseRange(surahParam: string, rangeParam: string) {
+  const parsed = parseRangeSlug(rangeParam);
+  const range = parsed && { surah: Number(surahParam), ...parsed };
+  return range && !validateRange(range) ? range : null;
+}
+
+/** GET /api/hafalan/:surah/:range — detail + ayat yang sudah ditandai + hafalan sebelum/sesudah (§4.4). */
+hafalan.get("/:surah/:range", async (c) => {
+  const user = c.var.user!;
+  const range = parseRange(c.req.param("surah"), c.req.param("range"));
+  if (!range) return fail(c, 400, "invalid_range", "Rentang hafalan tidak valid.");
+  const [list, progress] = await Promise.all([loadUserList(c.env.DB, user), loadProgress(c.env.DB, user.id)]);
+  const idx = list.findIndex((x) => rangeKey(x) === rangeKey(range));
+  if (idx < 0) return fail(c, 403, "not_in_list", "Hafalan ini tidak ada di daftarmu.");
+  const item = list[idx]!;
+  const done = progress.get(item.surah) ?? new Set<number>();
+  const memorizedAyat: number[] = [];
+  for (let a = item.ayatStart; a <= item.ayatEnd; a++) if (done.has(a)) memorizedAyat.push(a);
+  const pick = (i: number) => {
+    const x = list[i];
+    return x ? { surah: x.surah, ayatStart: x.ayatStart, ayatEnd: x.ayatEnd } : null;
+  };
+  const body: HafalanDetailResponse = { item, memorizedAyat, prev: pick(idx - 1), next: pick(idx + 1), position: idx + 1, total: list.length };
+  return c.json(body);
+});
+
 /** DELETE /api/hafalan/:surah/:range — hapus dari daftar user (§4.3, §10.2). Progres tidak dihapus. */
 hafalan.delete("/:surah/:range", async (c) => {
   const user = c.var.user!;
   if (user.role === "admin") return fail(c, 400, "use_master_delete", "Admin menghapus hafalan lewat Master Hafalan.");
-  const parsed = parseRangeSlug(c.req.param("range"));
-  const range = parsed && { surah: Number(c.req.param("surah")), ...parsed };
-  if (!range || validateRange(range)) return fail(c, 400, "invalid_range", "Rentang hafalan tidak valid.");
+  const range = parseRange(c.req.param("surah"), c.req.param("range"));
+  if (!range) return fail(c, 400, "invalid_range", "Rentang hafalan tidak valid.");
 
   const list = await loadUserList(c.env.DB, user);
   const item = list.find((x) => rangeKey(x) === rangeKey(range));

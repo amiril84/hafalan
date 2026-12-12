@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from "react-router";
+import { Navigate, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { useAuth } from "../lib/auth";
 import { TopBar } from "./TopBar";
 import { Spinner } from "./ui";
@@ -12,6 +12,7 @@ export function AppShell() {
   if (!me) return <Navigate to={`/masuk?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   return (
     <div className="flex min-h-dvh flex-col">
+      <ScrollRestoration />
       <TopBar />
       <div className="flex-1">
         <Outlet />

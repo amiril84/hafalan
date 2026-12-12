@@ -10,6 +10,8 @@ import { health } from "./routes/health";
 import { invites } from "./routes/invites";
 import { master } from "./routes/master";
 import { me } from "./routes/me";
+import { progress } from "./routes/progress";
+import { quran } from "./routes/quran";
 
 export const app = new Hono<AppEnv>().basePath("/api");
 
@@ -34,6 +36,8 @@ app.route("/invites", invites);
 app.route("/me", me);
 app.route("/hafalan", hafalan);
 app.route("/master", master);
+app.route("/progress", progress);
+app.route("/quran", quran);
 
 const admin = new Hono<AppEnv>();
 admin.use("*", requireAdmin);
