@@ -1,4 +1,5 @@
-import { LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
+import { Library, LogOut, Monitor, Moon, Sun, UserRound } from "lucide-react";
+import { Link } from "react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { getThemePref, setThemePref, type ThemePref } from "../lib/theme";
@@ -58,6 +59,16 @@ export function AccountMenu() {
             </p>
             <p className="truncate text-sm text-muted">{me.email}</p>
           </div>
+          {me.role !== "admin" && (
+            <Link
+              to="/master"
+              onClick={() => setOpen(false)}
+              className="flex min-h-12 items-center gap-3 border-b border-border px-4 font-semibold hover:bg-bg"
+            >
+              <Library size={18} aria-hidden="true" />
+              Master Hafalan
+            </Link>
+          )}
           <div className="border-b border-border px-4 py-3">
             <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">Tema</p>
             <div role="radiogroup" aria-label="Tema" className="grid grid-cols-3 gap-1 rounded-xl bg-bg p-1">

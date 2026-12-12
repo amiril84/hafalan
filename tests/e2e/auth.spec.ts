@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { ADMIN_STATE, deviceContext, latestOtp, noHorizontalScroll } from "./helpers";
 
 test.describe("Tahap 2 — Auth", () => {

@@ -2,10 +2,13 @@ import { createBrowserRouter, Navigate } from "react-router";
 import { AdminOnly, AppShell } from "./components/AppShell";
 import { AdminLayout, AdminPlaceholder } from "./pages/admin/AdminLayout";
 import { AdminInvites } from "./pages/admin/Invites";
+import { AdminMasterTab } from "./pages/admin/MasterTab";
 import { Home } from "./pages/Home";
 import { Landing } from "./pages/Landing";
 import { Login } from "./pages/Login";
+import { MasterPage } from "./pages/Master";
 import { NotFound } from "./pages/NotFound";
+import { Placeholder } from "./pages/Placeholder";
 import { Register } from "./pages/Register";
 
 export const router = createBrowserRouter([
@@ -17,6 +20,9 @@ export const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { path: "/beranda", element: <Home /> },
+      { path: "/master", element: <MasterPage /> },
+      { path: "/ajukan", element: <Placeholder title="Ajukan hafalan" stage={7} /> },
+      { path: "/hafalan/:surah/:range", element: <Placeholder title="Detail hafalan" stage={4} /> },
       {
         path: "/admin",
         element: <AdminOnly />,
@@ -25,7 +31,7 @@ export const router = createBrowserRouter([
             element: <AdminLayout />,
             children: [
               { index: true, element: <Navigate to="/admin/master" replace /> },
-              { path: "master", element: <AdminPlaceholder title="Master Hafalan" stage={3} /> },
+              { path: "master", element: <AdminMasterTab /> },
               { path: "permintaan", element: <AdminPlaceholder title="Permintaan" stage={7} /> },
               { path: "undangan", element: <AdminInvites /> },
               { path: "pengguna", element: <AdminPlaceholder title="Pengguna" stage={7} /> },

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test.describe("Tahap 1 — Fondasi", () => {
   test("halaman awal bertema Tema A tampil", async ({ page }) => {
@@ -22,9 +22,9 @@ test.describe("Tahap 1 — Fondasi", () => {
 
   test("font mushaf LPMQ termuat untuk teks Arab", async ({ page }) => {
     await page.goto("/");
-    await page.waitForFunction(() => document.fonts.status === "loaded");
-    const loaded = await page.evaluate(() => document.fonts.check('28px "LPMQ Isep Misbah"', "يَسَّرْنَا"));
-    expect(loaded).toBe(true);
+    await expect(page.locator('p[lang="ar"]')).toBeVisible();
+    // Font dimuat browser karena dipakai teks Arab (tanpa dipaksa document.fonts.load)
+    await page.waitForFunction(() => document.fonts.check('28px "LPMQ Isep Misbah"', "يَسَّرْنَا"), undefined, { timeout: 10_000 });
   });
 
   test("rute tak dikenal menampilkan halaman 404 SPA", async ({ page }) => {

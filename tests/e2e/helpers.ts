@@ -1,4 +1,5 @@
-import { expect, type APIRequestContext, type Browser, type Page, type TestInfo } from "@playwright/test";
+import { expect, type APIRequestContext, type Browser, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
+import { nextIp } from "./fixtures";
 
 export const ADMIN_EMAIL = "admin@example.com";
 export const ADMIN_STATE = "tests/e2e/.auth/admin.json";
@@ -42,7 +43,34 @@ export async function deviceContext(browser: Browser, info: TestInfo, storageSta
     locale: u.locale,
     permissions: u.permissions,
     storageState,
+    extraHTTPHeaders: { "cf-connecting-ip": nextIp() },
   });
+}
+
+const origin = (info: TestInfo) => ({ Origin: String(info.project.use.baseURL) });
+
+/** Buat undangan lewat API dengan sesi admin; kembalikan kodenya. */
+export async function createInviteViaApi(browser: Browser, info: TestInfo): Promise<string> {
+  const ctx = await deviceContext(browser, info, ADMIN_STATE);
+  const res = await ctx.request.post("/api/admin/invites", { data: {}, headers: origin(info) });
+  expect(res.status()).toBe(201);
+  const { invite } = (await res.json()) as { invite: { code: string } };
+  await ctx.close();
+  return invite.code;
+}
+
+/** Daftarkan user baru lewat API (undangan → OTP dari outbox) dan kembalikan konteks bersesi. */
+export async function newUser(browser: Browser, info: TestInfo, name = "Fulan"): Promise<{ ctx: BrowserContext; page: Page; email: string }> {
+  const code = await createInviteViaApi(browser, info);
+  const ctx = await deviceContext(browser, info);
+  const email = `u-${info.project.name}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
+  const since = Date.now() - 1000;
+  const r = await ctx.request.post("/api/auth/register/request", { data: { code, name, email }, headers: origin(info) });
+  expect(r.status(), await r.text()).toBe(200);
+  const otp = await latestOtp(ctx.request, email, since);
+  const v = await ctx.request.post("/api/auth/verify", { data: { email, otp }, headers: origin(info) });
+  expect(v.status()).toBe(200);
+  return { ctx, page: await ctx.newPage(), email };
 }
 
 export async function noHorizontalScroll(page: Page) {
