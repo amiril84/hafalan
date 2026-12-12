@@ -1,16 +1,16 @@
-import { BookOpen, Check, ChevronLeft, ChevronRight, Eye, EyeOff, Languages, Pause, Play, SlidersHorizontal, Type } from "lucide-react";
+import { BookOpen, Check, ChevronLeft, ChevronRight, Eye, EyeOff, Languages, Pause, Play, Repeat as Repeat2, SlidersHorizontal, Type } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { formatHafalan, formatRangeLabel, parseRangeSlug, rangeSlug, type AyatRange } from "../../shared/hafalan";
 import { getSurah } from "../../shared/surahs";
 import { hafalanStatus, type Ayat, type HafalanDetailResponse, type SurahText } from "../../shared/types";
-import { QariPicker, RepeatCycle } from "../components/AudioControls";
+import { QariPicker, RoundsControl } from "../components/AudioControls";
 import { Dialog } from "../components/Dialog";
 import { hafalanPath, ProgressBar, StatusChip } from "../components/Hafalan";
 import { useToast } from "../components/Toast";
 import { Alert, Button, cx, Spinner } from "../components/ui";
 import { api, ApiError } from "../lib/api";
-import { currentAyat, player, usePlayer, type Queue } from "../lib/player";
+import { ayatRepeatOf, currentAyat, player, REPEATS, usePlayer, type Queue, type Repeat } from "../lib/player";
 import { ARABIC_PX, ARABIC_SIZES, useViewPrefs, type ViewPrefs } from "../lib/prefs";
 import { useApi } from "../lib/useApi";
 
@@ -107,10 +107,12 @@ function DetailView({
   const playAyat = useCallback(
     (n: number) => {
       if (!queue) return;
-      if (onThis && playingN === n && !ps.finished && ps.status !== "error") player.toggle();
+      const same = onThis && playingN === n && !ps.finished && ps.status !== "error";
+      // Ayat yang sama: jeda/lanjut. Saat Putar Semua sedang berjalan di ayat ini, tombolnya menjeda.
+      if (same && (ps.mode === "single" || ps.status === "playing" || ps.status === "loading")) player.toggle();
       else player.playAyat(queue, n);
     },
-    [queue, onThis, playingN, ps.finished, ps.status],
+    [queue, onThis, playingN, ps.finished, ps.status, ps.mode],
   );
   const playAll = useCallback(() => {
     if (!queue) return;
@@ -239,6 +241,8 @@ function DetailView({
             playingN={playingN}
             active={active}
             onPlay={playAyat}
+            repeatOf={(n) => ayatRepeatOf(ps, item.surah, n)}
+            onRepeat={(n, r) => player.setAyatRepeat(item.surah, n, r)}
             focusN={hashN}
           />
         )}
@@ -278,7 +282,7 @@ function DetailView({
         </p>
       </main>
 
-      <Dialog open={sheet} onClose={() => setSheet(false)} title="Tampilan">
+      <Dialog open={sheet} onClose={() => setSheet(false)} title="Settings">
         <ViewControls
           prefs={prefs}
           setPrefs={setPrefs}
@@ -392,7 +396,7 @@ function Toolbar(props: {
           <ViewControls {...props} />
         </div>
         <Button size="sm" variant="secondary" className="sm:hidden" icon={<SlidersHorizontal size={16} aria-hidden="true" />} onClick={props.openSheet}>
-          Tampilan
+          Settings
         </Button>
         {props.murajaah && (
           <Button size="sm" variant="gold" icon={<Eye size={16} aria-hidden="true" />} onClick={props.onRevealAll}>
@@ -400,7 +404,7 @@ function Toolbar(props: {
           </Button>
         )}
         <div className="ml-auto flex items-center gap-2">
-          <RepeatCycle />
+          <RoundsControl />
           <Button
             size="sm"
             className="flex-none"
@@ -447,6 +451,8 @@ function AyatList(props: {
   playingN: number | null;
   active: boolean;
   onPlay: (n: number) => void;
+  repeatOf: (n: number) => Repeat;
+  onRepeat: (n: number, r: Repeat) => void;
   focusN: number | null;
 }) {
   // Render bertahap untuk hafalan panjang (§4.4 butir 7).
@@ -532,18 +538,14 @@ function AyatList(props: {
                 </p>
               )}
               <div className="flex flex-wrap items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => props.onPlay(a.n)}
-                  aria-label={isPlaying ? `Jeda ayat ${a.n}` : `Putar ayat ${a.n}`}
-                  className={cx(
-                    "mr-auto inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition",
-                    isCurrent ? "border-accent bg-accent/15 text-ink" : "border-border bg-surface text-ink hover:bg-bg",
-                  )}
-                >
-                  {isPlaying ? <Pause size={15} fill="currentColor" aria-hidden="true" /> : <Play size={15} fill="currentColor" aria-hidden="true" />}
-                  {isPlaying ? "Jeda" : "Putar"}
-                </button>
+                <PlayWithRepeat
+                  n={a.n}
+                  current={isCurrent}
+                  playing={isPlaying}
+                  repeat={props.repeatOf(a.n)}
+                  onPlay={() => props.onPlay(a.n)}
+                  onRepeat={(r) => props.onRepeat(a.n, r)}
+                />
                 <Link
                   to={`${props.path}/tafsir/${a.n}`}
                   className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-bg"
@@ -622,4 +624,42 @@ function useAutoScroll(n: number | null, rendered: boolean) {
     // "start" (dengan scroll-margin di bawah header & toolbar): awal ayat panjang tetap terlihat.
     el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   }, [n, rendered]);
+}
+
+/** Tombol Putar ayat + jumlah ulangannya (1× → 2× → 3×), menyatu dalam satu pil. */
+function PlayWithRepeat(props: { n: number; current: boolean; playing: boolean; repeat: Repeat; onPlay: () => void; onRepeat: (r: Repeat) => void }) {
+  const next = REPEATS[(REPEATS.indexOf(props.repeat) + 1) % REPEATS.length];
+  return (
+    <div
+      className={cx(
+        "mr-auto inline-flex h-10 items-stretch overflow-hidden rounded-full border text-sm transition",
+        props.current ? "border-accent bg-accent/15" : "border-border bg-surface",
+      )}
+    >
+      <button
+        type="button"
+        onClick={props.onPlay}
+        aria-label={props.playing ? `Jeda ayat ${props.n}` : `Putar ayat ${props.n}`}
+        className="inline-flex items-center gap-1.5 pl-3.5 pr-3 font-semibold text-ink hover:bg-bg/60"
+      >
+        {props.playing ? <Pause size={15} fill="currentColor" aria-hidden="true" /> : <Play size={15} fill="currentColor" aria-hidden="true" />}
+        {props.playing ? "Jeda" : "Putar"}
+      </button>
+      <button
+        type="button"
+        onClick={() => props.onRepeat(next)}
+        aria-label={`Pengulangan ayat ${props.n} ${props.repeat}×. Ketuk untuk ${next}×`}
+        title="Pengulangan ayat ini"
+        data-testid="repeat-ayat"
+        className={cx(
+          "inline-flex items-center gap-1 border-l pl-2.5 pr-3 font-extrabold tabular-nums",
+          props.current ? "border-accent/50" : "border-border",
+          props.repeat > 1 ? "bg-accent/15 text-ink" : "text-muted hover:bg-bg/60 hover:text-ink",
+        )}
+      >
+        <Repeat2 size={13} className="max-[380px]:hidden" aria-hidden="true" />
+        {props.repeat}×
+      </button>
+    </div>
+  );
 }

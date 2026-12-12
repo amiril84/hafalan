@@ -18,7 +18,7 @@ async function viewControl(page: Page, name: string) {
 }
 
 async function openSheetIfMobile(page: Page) {
-  const sheetBtn = page.getByRole("button", { name: "Tampilan" });
+  const sheetBtn = page.getByRole("button", { name: "Settings" });
   if ((await sheetBtn.isVisible()) && !(await page.getByRole("dialog").isVisible())) await sheetBtn.click();
 }
 

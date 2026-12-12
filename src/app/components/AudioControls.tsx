@@ -1,34 +1,59 @@
 import { Mic, Repeat as RepeatIcon } from "lucide-react";
 import { QARI_IDS, QARIS } from "../../shared/qari";
-import { player, REPEATS, usePlayer } from "../lib/player";
+import { player, REPEATS, usePlayer, type Repeat } from "../lib/player";
 import { cx } from "./ui";
 
-/** Pengulangan tiap ayat: tombol putar-ganti 1× → 2× → 3× (toolbar Detail & mini-player). */
-export function RepeatCycle({ tone = "light", className }: { tone?: "light" | "dark"; className?: string }) {
-  const { repeat } = usePlayer();
-  const next = REPEATS[(REPEATS.indexOf(repeat) + 1) % REPEATS.length];
+/**
+ * Tombol pengulangan putar-ganti 1× → 2× → 3×.
+ * - toolbar Detail (sebelah Putar Semua): jumlah putaran seluruh rentang;
+ * - baris ayat (sebelah Putar): jumlah ulangan ayat itu;
+ * - mini-player: pengaturan yang sedang berlaku.
+ */
+export function RepeatCycle({
+  value,
+  onChange,
+  label,
+  tone = "light",
+  testId,
+  className,
+}: {
+  value: Repeat;
+  onChange: (r: Repeat) => void;
+  /** Mis. "Pengulangan Putar Semua". */
+  label: string;
+  tone?: "light" | "dark";
+  testId?: string;
+  className?: string;
+}) {
+  const next = REPEATS[(REPEATS.indexOf(value) + 1) % REPEATS.length];
   return (
     <button
       type="button"
-      onClick={() => player.setRepeat(next)}
-      aria-label={`Pengulangan tiap ayat ${repeat}×. Ketuk untuk ${next}×`}
-      title="Pengulangan tiap ayat"
-      data-testid={tone === "dark" ? "repeat" : "repeat-toolbar"}
+      onClick={() => onChange(next)}
+      aria-label={`${label} ${value}×. Ketuk untuk ${next}×`}
+      title={label}
+      data-testid={testId}
       className={cx(
         "inline-flex flex-none items-center justify-center gap-1 rounded-full border font-extrabold tabular-nums transition",
         tone === "dark"
           ? cx(
               "h-8 min-w-10 px-2 text-[13px]",
-              repeat > 1 ? "border-accent-soft bg-accent-soft/15 text-accent-soft" : "border-white/25 text-primary-ink/85 hover:bg-white/10",
+              value > 1 ? "border-accent-soft bg-accent-soft/15 text-accent-soft" : "border-white/25 text-primary-ink/85 hover:bg-white/10",
             )
-          : cx("h-9 gap-1.5 px-3 text-sm", repeat > 1 ? "border-accent bg-accent/15 text-ink" : "border-border bg-surface text-muted hover:text-ink"),
+          : cx("h-9 gap-1.5 px-3 text-sm", value > 1 ? "border-accent bg-accent/15 text-ink" : "border-border bg-surface text-muted hover:text-ink"),
         className,
       )}
     >
       {tone === "light" && <RepeatIcon size={15} aria-hidden="true" />}
-      {repeat}×
+      {value}×
     </button>
   );
+}
+
+/** Jumlah putaran Putar Semua (disimpan di perangkat). */
+export function RoundsControl() {
+  const { rounds } = usePlayer();
+  return <RepeatCycle value={rounds} onChange={player.setRounds} label="Pengulangan Putar Semua" testId="repeat-toolbar" />;
 }
 
 /** Pilihan qari (disimpan di perangkat). */

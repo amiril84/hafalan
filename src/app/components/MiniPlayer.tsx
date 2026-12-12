@@ -2,7 +2,7 @@ import { Loader2, Pause, Play, RotateCcw, SkipBack, SkipForward, Square } from "
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { QARIS } from "../../shared/qari";
-import { currentAyat, player, usePlayer } from "../lib/player";
+import { activeRepeat, currentAyat, player, usePlayer } from "../lib/player";
 import { RepeatCycle } from "./AudioControls";
 import { cx } from "./ui";
 
@@ -24,12 +24,16 @@ export function MiniPlayer() {
   const playing = s.status === "playing" || busy;
   const error = s.status === "error";
 
+  const repeat = activeRepeat(s);
+  const surah = s.queue.surah;
   const info = `${s.queue.surahName} ${n}`;
-  const parts = [
-    s.repeat > 1 && `ulangan ${s.rep}/${s.repeat}`,
-    s.mode === "all" && `ayat ${s.index + 1}/${s.queue.tracks.length}`,
-    s.finished && "selesai",
-  ].filter(Boolean);
+  const parts = s.preparing
+    ? [`menyiapkan audio ${s.preparing.done}/${s.preparing.total}…`]
+    : [
+        repeat > 1 && `${s.mode === "all" ? "putaran" : "ulangan"} ${s.rep}/${repeat}`,
+        s.mode === "all" && `ayat ${s.index + 1}/${s.queue.tracks.length}`,
+        s.finished && "selesai",
+      ].filter(Boolean);
   const sub = error ? "Audio gagal dimuat, coba lagi" : [...parts, QARIS[s.qari].short].join(" · ");
 
   return (
@@ -52,7 +56,14 @@ export function MiniPlayer() {
               {sub}
             </p>
           </div>
-          <RepeatCycle tone="dark" className="mr-0.5" />
+          <RepeatCycle
+            tone="dark"
+            className="mr-0.5"
+            testId="repeat"
+            value={repeat}
+            label={s.mode === "all" ? "Pengulangan Putar Semua" : `Pengulangan ayat ${n}`}
+            onChange={(r) => (s.mode === "all" ? player.setRounds(r) : player.setAyatRepeat(surah, n, r))}
+          />
           <IconButton label="Ayat sebelumnya" onClick={player.prev} disabled={s.index === 0} className="max-sm:size-9 max-[359px]:hidden">
             <SkipBack size={18} fill="currentColor" aria-hidden="true" />
           </IconButton>

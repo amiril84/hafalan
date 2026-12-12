@@ -12,6 +12,8 @@ declare global {
       DEV_OUTBOX?: string;
       /** Hanya di tes (vitest): daftar migrasi D1 yang diterapkan sebelum tes. */
       TEST_MIGRATIONS?: D1Migration[];
+      /** Hanya di tes (vitest): file MP3 uji (nama → base64). */
+      TEST_AUDIO?: Record<string, string>;
     }
   }
 }

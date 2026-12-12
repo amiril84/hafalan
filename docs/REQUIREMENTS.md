@@ -239,9 +239,10 @@ URL memakai surat dan rentang supaya mudah dibaca dan stabil. Hafalan hanya bisa
 | Latin | Tampilkan/sembunyikan transliterasi | Sembunyi |
 | Mode Murajaah | Teks Arab diburamkan; ketuk ayat untuk menampilkan atau menyembunyikannya lagi. Ada tombol "Tampilkan semua". | Mati |
 | Ukuran huruf Arab | 4 tingkat (S / M / L / XL) | M (L di tablet/desktop) |
-| **Putar Semua** | Memutar semua ayat dalam rentang secara berurutan (§6) | — |
+| **Pengulangan Putar Semua** | Berapa kali seluruh rentang dibaca ulang: 1× / 2× / 3× (§6) | 1× |
+| **Putar Semua** | Memutar semua ayat dalam rentang sebagai satu audio gabungan (§6) | — |
 
-Di ponsel, toolbar diringkas: tombol **Putar Semua** tetap terlihat, sedangkan kontrol lain ada di *bottom sheet* "Tampilan".
+Di ponsel, toolbar diringkas: tombol pengulangan dan **Putar Semua** tetap terlihat, sedangkan kontrol lain (termasuk pilihan qari) ada di *bottom sheet* "Settings".
 
 **Baris ayat** (satu baris per ayat):
 
@@ -250,7 +251,7 @@ Di ponsel, toolbar diringkas: tombol **Putar Semua** tetap terlihat, sedangkan k
 3. **Latin**: opsional.
 4. **Terjemahan**: bisa disembunyikan.
 5. **Aksi**:
-   - ▶ **Putar**: memutar ayat ini dengan jumlah ulang sesuai pengaturan global.
+   - ▶ **Putar** dan, menempel di sebelahnya, tombol **pengulangan ayat ini** (1× / 2× / 3×, default 1×). Pengulangan bisa diatur sebelum memutar dan disimpan per ayat di perangkat.
    - 📖 **Tafsir**: membuka Halaman Tafsir ayat ini.
    - ✓ **Tandai hafal**: toggle. Saat ditandai, muncul animasi kecil, progres di header langsung berubah, dan status card di Beranda ikut berubah. Bisa dibatalkan dengan mengetuk lagi.
 6. Ayat yang sedang diputar diberi **highlight** dan layar **auto-scroll** ke ayat tersebut.
@@ -436,21 +437,22 @@ Catatan teknis:
 
 ## 6. Pemutar Audio
 
-- **Qari** (K14): dua pilihan, disimpan di perangkat, default as-Sudais. Dipilih di menu akun, atau di panel "Tampilan" di ponsel.
+- **Qari** (K14): dua pilihan, disimpan di perangkat, default as-Sudais. Dipilih di menu akun, atau di panel "Settings" di ponsel.
   - Syaikh Abdurrahman as-Sudais: CDN equran.id, sama dengan field `audio["03"]`.
   - Syaikh Sa'ud asy-Syuraim: everyayah.com, `Saood_ash-Shuraym_128kbps`.
 - **Mini-player menempel** di bagian bawah layar (di atas *safe area* iPhone). Muncul begitu audio diputar. Isinya:
-  - Info yang sedang diputar, misal "Al-Baqarah 185 · ulangan 2/3".
+  - Info yang sedang diputar, misal "Al-Baqarah 185 · ulangan 2/3" atau "putaran 1/2 · ayat 3/7".
   - Tombol ⏮ ayat sebelumnya, ⏯ putar/jeda, ⏭ ayat berikutnya, ⏹ berhenti.
-  - **Pengulangan: 1× / 2× / 3×**. Ini pengaturan global yang disimpan di perangkat, default 1×. Tombolnya juga ada di toolbar Detail Hafalan, di sebelah **Putar Semua**, sehingga bisa diatur sebelum memutar.
-- **Putar per ayat**: ayat tersebut diputar sebanyak N kali, lalu berhenti.
-- **Putar Semua**: ayat diputar dari awal sampai akhir rentang. **Setiap ayat diulang N kali** sebelum lanjut ke ayat berikutnya, lalu berhenti di akhir rentang. Perpindahan antar-ayat dan antar-ulangan mulus, dengan jeda hening pendek ±0,35 detik.
+  - Tombol pengulangan untuk yang sedang diputar (putaran Putar Semua, atau ulangan ayat).
+- **Putar per ayat**: ayat diputar sebanyak N kali (N = pengulangan ayat itu, diatur di sebelah tombol Putar), lalu berhenti.
+- **Putar Semua**: semua ayat dalam rentang **digabung menjadi satu file audio** dengan jeda hening ±0,3 detik di antara ayat, sehingga bacaan mengalir tanpa putus. **Pengulangan Putar Semua** (tombol di sebelah Putar Semua, default 1×) mengulang **seluruh bacaan** dari ayat pertama sampai terakhir sebanyak N putaran, lalu berhenti. Pengulangan per ayat tidak berlaku di Putar Semua.
 - **Highlight** ayat yang sedang diputar dan auto-scroll ke ayat tersebut. Auto-scroll berhenti sementara jika user sedang menggulir manual.
 - **Media Session API**: judul, qari, dan artwork tampil di lock screen dan Control Center iPhone, lengkap dengan tombol next/prev. Audio tetap berjalan saat layar dikunci.
 - **Implementasi**:
   - Satu elemen `<audio>` dipakai ulang, karena iOS mewajibkan pemutaran pertama dipicu oleh interaksi pengguna.
   - Audio diambil lewat proxy Worker `/api/audio/:qari/:surah/:ayat`. Proxy ini memakai cache edge, mendukung Range untuk Safari, dan wajib login.
-  - Ayat saat ini dan beberapa ayat berikutnya diunduh lebih dulu ke memori (Blob). Jeda antar-ayat diputar sebagai file hening di elemen yang sama, sehingga tetap berlanjut saat layar terkunci.
+  - Penggabungan Putar Semua dilakukan di browser: file MP3 per ayat diunduh lewat proxy, frame MP3-nya disambung langsung tanpa encode ulang (setara `ffmpeg -f concat -c copy`), dan disisipi frame hening. Hasilnya satu Blob `audio/mpeg`. Hafalan yang sangat panjang dipecah per ±16 MB (bagian pertama ±4 MB agar cepat mulai). Sorotan ayat mengikuti posisi waktu di file gabungan.
+  - Mengapa bukan ffmpeg di server: Workers tidak bisa menjalankan ffmpeg dan ffmpeg.wasm terlalu berat untuk iPhone. ffmpeg dipakai untuk memverifikasi hasil gabungan dan membuat file uji.
   - Jika audio gagal dimuat, muncul pesan "Audio gagal dimuat, coba lagi" dan pemutar tidak macet.
 - Pindah halaman di dalam aplikasi **tidak menghentikan** audio, karena aplikasinya berupa SPA.
 
@@ -954,7 +956,7 @@ hafalan/
 - [ ] Admin menghapus item Master → dialog menampilkan jumlah pengguna terdampak yang benar → setelah dihapus, item hilang dari semua pengikut, sedangkan hafalan pribadi dengan rentang yang sama tidak terpengaruh.
 
 **Audio & tampilan**
-- [ ] Putar Semua dengan pengulangan 3× memutar setiap ayat 3 kali secara berurutan dan berhenti di ayat terakhir, termasuk di iPhone saat layar terkunci.
+- [ ] Putar Semua dengan pengulangan 3× membaca seluruh rentang 3 putaran tanpa putus di antara ayat, lalu berhenti, termasuk di iPhone saat layar terkunci.
 - [ ] Halaman Admin menampilkan setiap pengguna dengan waktu akses terakhir dan perangkatnya.
 - [ ] Semua halaman nyaman dipakai di iPhone, iPad, dan desktop, tanpa scroll horizontal.
 
