@@ -320,7 +320,12 @@ Form yang sama dipakai oleh **user** (mengajukan permintaan) dan **admin** (mena
 
 **Pilihan sumber tafsir**: segmented control **Al-Mukhtashar** (default) · **As-Sa'di** · **Kemenag**. Pilihan terakhir diingat di perangkat.
 
-**Ayat yang dibahas bersama**: sebagian sumber membahas beberapa ayat sekaligus (As-Sa'di paling sering, misal Al-Baqarah 1–5). Di halaman muncul keterangan *"As-Sa'di membahas ayat 1–5 sekaligus"*, dan rentang ini ikut ditulis saat menyalin. Jika sumber memang tidak memuat tafsir untuk suatu ayat (As-Sa'di 72:11), halaman menampilkan *"… tidak memuat penjelasan untuk ayat ini. Coba sumber tafsir lain."*
+**Ayat yang dibahas bersama**: sebagian sumber membahas beberapa ayat sekaligus. As-Sa'di paling sering (misal Al-Baqarah 198–202): teksnya berisi kutipan terjemahan semua ayat, lalu bagian berpenanda "(198) …", "(199) …", "(200-202) …".
+- Halaman menampilkan **hanya bagian ayat yang dibuka** (penanda "(N)" sampai penanda berikutnya), dengan keterangan *"Bagian ayat 199 dari pembahasan As-Sa'di untuk ayat 198–202"* dan tombol **Tampilkan pembahasan lengkap**.
+- Jika penandanya berupa rentang ("(200-202)"), Syaikh As-Sa'di memang menjelaskan ayat-ayat itu bersama; bagian itu tampil untuk setiap ayat di dalamnya.
+- Jika ayat tidak punya penanda (68 dari 6.236 ayat, misal Al-Fatihah 3), seluruh pembahasan kelompok ditampilkan dengan keterangan *"As-Sa'di membahas ayat 1–7 sekaligus"*.
+- Yang disalin adalah teks yang sedang tampil, beserta rentang ayatnya.
+- Logika pemotongan: `tafsirPart()` di `src/shared/tafsir.ts`. Jika sumber memang tidak memuat tafsir untuk suatu ayat (As-Sa'di 72:11), halaman menampilkan *"… tidak memuat penjelasan untuk ayat ini. Coba sumber tafsir lain."*
 
 Kutipan Arab di dalam teks tafsir memakai font mushaf.
 

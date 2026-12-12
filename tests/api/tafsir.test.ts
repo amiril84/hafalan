@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { TafsirResponse } from "../../src/shared/tafsir";
+import { tafsirPart, type TafsirResponse } from "../../src/shared/tafsir";
 import { groupRows, spa5kGroup, tafsirCacheKey, tafsirSource } from "../../src/worker/lib/tafsir";
 import { ADMIN_EMAIL, captureMail, client, env, login, registerUser, type Client } from "./helpers";
 
@@ -127,5 +127,47 @@ describe("GET /api/quran/tafsir/:source/:surah/:ayat (§4.7, §9.2)", () => {
     expect((await client().call("GET", "/quran/tafsir/saadi/1/1")).status).toBe(401);
     spy.mockRestore();
     kem.mockRestore();
+  });
+});
+
+describe("tafsirPart: bagian per ayat dari pembahasan kelompok (As-Sa'di)", () => {
+  const group = [
+    '"Tidak ada dosa bagimu … (Al-Baqarah: 198-202)."',
+    "(198) Ketika Allah memerintahkan untuk bertakwa …",
+    "Lanjutan pembahasan ayat 198.",
+    "(199) ﴾ ثُمَّ أَفِيضُواْ ﴿ Kemudian bertolaklah kamu …",
+    "(200-202) Kemudian Allah mengabarkan keadaan para makhluk … (1) bukan penanda karena di tengah.",
+  ].join("\n\n");
+
+  it("mengambil bagian ayat itu saja, termasuk paragraf lanjutannya", () => {
+    expect(tafsirPart(group, 198, 202, 198)).toEqual({
+      text: "(198) Ketika Allah memerintahkan untuk bertakwa …\n\nLanjutan pembahasan ayat 198.",
+      from: 198,
+      to: 198,
+      partial: true,
+    });
+    expect(tafsirPart(group, 198, 202, 199).text).toMatch(/^\(199\) ﴾/);
+  });
+
+  it("penanda rentang (200-202) dipakai bersama oleh ayat-ayat di dalamnya", () => {
+    const p = tafsirPart(group, 198, 202, 201);
+    expect(p).toMatchObject({ from: 200, to: 202, partial: true });
+    expect(p.text.startsWith("(200-202)")).toBe(true);
+  });
+
+  it("ayat tanpa penanda, atau teks tanpa penanda sama sekali → teks utuh kelompok", () => {
+    const fatihah = ['"Dengan menyebut nama Allah … (Al-Fatihah: 1-7)."', "Makkiyah", "(1) Basmalah …", "(2) Al-hamdu …", "(4) Maliki yaumid-din …"].join("\n\n");
+    expect(tafsirPart(fatihah, 1, 7, 3)).toEqual({ text: fatihah, from: 1, to: 7, partial: false });
+    expect(tafsirPart(fatihah, 1, 7, 2).text).toBe("(2) Al-hamdu …");
+    expect(tafsirPart("Tanpa penanda.", 89, 90, 90)).toEqual({ text: "Tanpa penanda.", from: 89, to: 90, partial: false });
+    // Satu ayat: tidak dipotong
+    expect(tafsirPart("Kutipan\n\n(255) Penjelasan", 255, 255, 255).text).toBe("Kutipan\n\n(255) Penjelasan");
+  });
+
+  it("penanda di luar kelompok atau mundur diabaikan", () => {
+    const t = ["Kutipan", "(5) Bagian lima", "(3) bukan penanda (mundur)", "(9) di luar kelompok", "(6) Bagian enam"].join("\n\n");
+    expect(tafsirPart(t, 5, 7, 5).text).toBe("(5) Bagian lima\n\n(3) bukan penanda (mundur)\n\n(9) di luar kelompok");
+    expect(tafsirPart(t, 5, 7, 6).text).toBe("(6) Bagian enam");
+    expect(tafsirPart(t, 5, 7, 7).partial).toBe(false);
   });
 });

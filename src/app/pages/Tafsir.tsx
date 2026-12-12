@@ -3,7 +3,7 @@ import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react"
 import { Link, useParams } from "react-router";
 import { formatHafalan, parseRangeSlug, rangeSlug, type AyatRange } from "../../shared/hafalan";
 import { getSurah } from "../../shared/surahs";
-import { TAFSIR_SOURCE_IDS, TAFSIR_SOURCES, type TafsirResponse, type TafsirSource } from "../../shared/tafsir";
+import { TAFSIR_SOURCE_IDS, TAFSIR_SOURCES, tafsirPart, type TafsirPart, type TafsirResponse, type TafsirSource } from "../../shared/tafsir";
 import type { Ayat, HafalanDetailResponse, HafalanItem, SurahText } from "../../shared/types";
 import { NotInList, PlayWithRepeat, Toggle } from "../components/AyatParts";
 import { hafalanPath, hafalanQueue } from "../components/Hafalan";
@@ -41,6 +41,8 @@ function TafsirView({ item, n }: { item: HafalanItem; n: number }) {
   const [source, setSource] = useTafsirSource();
   const [prefs] = useViewPrefs();
   const [onlyTafsir, setOnlyTafsir] = useState(false);
+  // Pembahasan lengkap kelompok ditampilkan untuk "sumber/ayat" ini saja.
+  const [fullFor, setFullFor] = useState<string | null>(null);
   const toast = useToast();
   const meta = TAFSIR_SOURCES[source];
 
@@ -62,14 +64,18 @@ function TafsirView({ item, n }: { item: HafalanItem; n: number }) {
   }, [isCurrent, isPlaying, ps.finished, ps.status, ps.mode, queue, n]);
 
   const ref = `QS. ${surah.name} [${surah.number}]: ${n}`;
-  const groupNote = t && t.to > t.from ? `ayat ${t.from}–${t.to}` : null;
+  // As-Sa'di sering membahas beberapa ayat sekaligus: tampilkan bagian ayat ini saja (§4.7).
+  const part: TafsirPart | null = useMemo(() => (t ? tafsirPart(t.text, t.from, t.to, n) : null), [t, n]);
+  const full = fullFor === `${source}/${n}`;
+  const shown: TafsirPart | null = part && t ? (part.partial && !full ? part : { text: t.text, from: t.from, to: t.to, partial: false }) : null;
+  const groupNote = shown && shown.to > shown.from ? `ayat ${shown.from}–${shown.to}` : null;
   const copy = async (what: "tafsir" | "all") => {
-    if (!t?.text) return;
+    if (!t?.text || !shown) return;
     const head = `Tafsir (${meta.title}${groupNote ? `, ${groupNote}` : ""}):`;
     const body =
       what === "tafsir"
-        ? [`${meta.title} — ${ref}${groupNote ? ` (${groupNote})` : ""}`, "", t.text, "", `Sumber: ${meta.title}, ${meta.author}. Data: ${meta.data}.`]
-        : [ref, "", ayat?.arab ?? "", "", `"${ayat?.id ?? ""}"`, "", head, t.text];
+        ? [`${meta.title} — ${ref}${groupNote ? ` (${groupNote})` : ""}`, "", shown.text, "", `Sumber: ${meta.title}, ${meta.author}. Data: ${meta.data}.`]
+        : [ref, "", ayat?.arab ?? "", "", `"${ayat?.id ?? ""}"`, "", head, shown.text];
     const ok = await copyText([...body, "", "— Disalin dari Hafalan Ku"].join("\n"));
     toast(ok ? "Tersalin" : "Gagal menyalin. Coba lagi.", ok ? undefined : "error");
   };
@@ -119,7 +125,13 @@ function TafsirView({ item, n }: { item: HafalanItem; n: number }) {
       <div className="sticky top-16 z-20 border-b border-border bg-bg/95 backdrop-blur supports-[backdrop-filter]:bg-bg/80">
         <div className="mx-auto flex max-w-4xl items-center gap-2 px-4 py-2.5 sm:px-6">
           <SourcePicker value={source} onChange={setSource} />
-          <Toggle on={onlyTafsir} onClick={() => setOnlyTafsir(!onlyTafsir)} className="max-sm:px-3" title="Tafsir saja" icon={<ScrollText size={16} aria-hidden="true" />}>
+          <Toggle
+            on={onlyTafsir}
+            onClick={() => setOnlyTafsir(!onlyTafsir)}
+            className="max-sm:px-3"
+            title="Tafsir saja"
+            icon={<ScrollText size={16} aria-hidden="true" />}
+          >
             <span className="max-sm:sr-only">Tafsir saja</span>
           </Toggle>
         </div>
@@ -173,16 +185,18 @@ function TafsirView({ item, n }: { item: HafalanItem; n: number }) {
           </h2>
           {t ? (
             <>
-              {groupNote && (
-                <p className="mt-3 flex items-start gap-2 rounded-2xl bg-progress-bg px-3.5 py-2.5 text-sm text-ink" data-testid="tafsir-group">
-                  <Info size={16} className="mt-0.5 flex-none text-progress" aria-hidden="true" />
-                  <span>
-                    {meta.label} membahas {groupNote} sekaligus. Penjelasan di bawah ini berlaku untuk ayat-ayat tersebut.
-                  </span>
-                </p>
+              {t.text && part && shown && (
+                <GroupNote
+                  label={meta.label}
+                  n={n}
+                  group={{ from: t.from, to: t.to }}
+                  part={part}
+                  full={full}
+                  onToggle={() => setFullFor(full ? null : `${source}/${n}`)}
+                />
               )}
-              {t.text ? (
-                <TafsirText text={t.text} />
+              {t.text && shown ? (
+                <TafsirText text={shown.text} />
               ) : (
                 <p className="mt-3 text-muted" data-testid="tafsir-empty">
                   {meta.title} tidak memuat penjelasan untuk ayat ini. Coba sumber tafsir lain.
@@ -277,6 +291,32 @@ function TafsirText({ text }: { text: string }) {
           ))}
         </p>
       ))}
+    </div>
+  );
+}
+
+/** Keterangan kelompok ayat: bagian ayat ini saja ⇄ pembahasan lengkap. */
+function GroupNote(props: { label: string; n: number; group: { from: number; to: number }; part: TafsirPart; full: boolean; onToggle: () => void }) {
+  const { label, n, group, part, full } = props;
+  if (group.to <= group.from) return null;
+  const range = (a: number, b: number) => (a === b ? `ayat ${a}` : `ayat ${a}–${b}`);
+  let note: string;
+  if (!part.partial) note = `${label} membahas ${range(group.from, group.to)} sekaligus. Penjelasan di bawah ini berlaku untuk ayat-ayat tersebut.`;
+  else if (full) note = `Pembahasan lengkap ${label} untuk ${range(group.from, group.to)}.`;
+  else if (part.to > part.from)
+    note = `Bagian ini menjelaskan ${range(part.from, part.to)} sekaligus, dari pembahasan ${label} untuk ${range(group.from, group.to)}.`;
+  else note = `Bagian ayat ${n} dari pembahasan ${label} untuk ${range(group.from, group.to)}.`;
+  return (
+    <div className="mt-3 flex items-start gap-2 rounded-2xl bg-progress-bg px-3.5 py-2.5 text-sm text-ink" data-testid="tafsir-group">
+      <Info size={16} className="mt-0.5 flex-none text-progress" aria-hidden="true" />
+      <div className="flex flex-col items-start gap-1">
+        <span>{note}</span>
+        {part.partial && (
+          <button type="button" onClick={props.onToggle} className="text-left font-bold text-primary underline underline-offset-4 dark:text-accent" aria-expanded={full}>
+            {full ? `Tampilkan bagian ${range(part.from, part.to)} saja` : `Tampilkan pembahasan lengkap (${range(group.from, group.to)})`}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

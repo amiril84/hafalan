@@ -36,15 +36,23 @@ test.describe("Tahap 6 — Tafsir", () => {
     await expect(page.getByTestId("tafsir-text")).not.toBeEmpty({ timeout: 20_000 });
     await expect(page.getByTestId("tafsir-source")).toContainText("Markaz Tafsir");
     await expect(page.getByTestId("tafsir-group")).toHaveCount(0);
-    const mukhtashar = await page.getByTestId("tafsir-text").innerText();
 
-    // As-Sa'di membahas 198–202 sekaligus → keterangan kelompok
+    // As-Sa'di membahas 198–202 dalam satu kelompok: yang tampil hanya bagian "(200-202)" yang memuat ayat 201
     await sources.getByRole("radio", { name: "As-Sa'di" }).click();
     await expect(tafsir.getByRole("heading", { level: 2 })).toHaveText("Tafsir As-Sa'di (Taisir al-Karim ar-Rahman)");
-    await expect(page.getByTestId("tafsir-group")).toContainText("ayat 198–202 sekaligus", { timeout: 20_000 });
-    await expect(page.getByTestId("tafsir-text")).not.toHaveText(mukhtashar);
-    // Paragraf terjaga
-    expect(await page.getByTestId("tafsir-text").locator("p").count()).toBeGreaterThan(1);
+    const note = page.getByTestId("tafsir-group");
+    await expect(note).toContainText("Bagian ini menjelaskan ayat 200–202 sekaligus, dari pembahasan As-Sa'di untuk ayat 198–202.", { timeout: 20_000 });
+    const text = page.getByTestId("tafsir-text");
+    await expect(text).toHaveText(/^\(200-202\) /);
+    await expect(text).not.toContainText("(198)");
+    await expect(text).not.toContainText("(199)");
+    // Pembahasan lengkap bisa dibuka (paragraf terjaga), lalu kembali ke bagian ayat ini
+    await note.getByRole("button", { name: "Tampilkan pembahasan lengkap (ayat 198–202)" }).click();
+    await expect(text).toContainText("(198)");
+    await expect(text).toContainText("(199)");
+    expect(await text.locator("p").count()).toBeGreaterThan(3);
+    await note.getByRole("button", { name: "Tampilkan bagian ayat 200–202 saja" }).click();
+    await expect(text).not.toContainText("(198)");
 
     await sources.getByRole("radio", { name: "Kemenag" }).click();
     await expect(page.getByTestId("tafsir-source")).toContainText("Kementerian Agama");
