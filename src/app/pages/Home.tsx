@@ -1,7 +1,8 @@
-import { BookOpenCheck, ChevronRight, Library, ListPlus, Plus, Send, Sparkles } from "lucide-react";
+import { BookOpenCheck, ChevronRight, Library, ListPlus, Plus, Search, Send, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { formatHafalan, rangeSlug } from "../../shared/hafalan";
+import { searchSurahs } from "../../shared/surah-search";
 import type { HafalanItem, HafalanListResponse, HafalanStatus, RequestCard } from "../../shared/types";
 import { Dialog } from "../components/Dialog";
 import { CardSkeleton, HafalanCard, ProgressBar, RequestCardView } from "../components/Hafalan";
@@ -62,7 +63,10 @@ function Hero({ title, children }: { title: string; children?: React.ReactNode }
       <HeaderOrnament className="pointer-events-none absolute -right-6 -top-10 size-32 text-accent opacity-20 sm:size-40" />
       <div className="relative mx-auto flex max-w-6xl flex-col gap-1 px-5 pb-6 pt-1 sm:px-6 sm:pb-8">
         <p className="text-sm text-header-muted">
-          Assalamu'alaikum, <span data-testid="greeting" className="font-semibold text-primary-ink">{me?.name}</span>
+          Assalamu'alaikum,{" "}
+          <span data-testid="greeting" className="font-semibold text-primary-ink">
+            {me?.name}
+          </span>
         </p>
         <h1 className="text-[21px] font-extrabold tracking-tight sm:text-2xl">{title}</h1>
         {children}
@@ -102,7 +106,9 @@ function Welcome({ data, onFollowed }: { data: HafalanListResponse; onFollowed: 
                 <Library size={22} aria-hidden="true" />
               </span>
               <div>
-                <span className="inline-flex rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#0F3D2E]">Disarankan</span>
+                <span className="inline-flex rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#0F3D2E]">
+                  Disarankan
+                </span>
                 <h2 className="mt-1 text-lg font-extrabold">Ikuti Master Hafalan</h2>
               </div>
             </div>
@@ -170,20 +176,36 @@ function Beranda({
   const pendingCount = data?.requests.filter((r) => r.status === "pending").length ?? 0;
   const raw = params.get("status") as Filter | null;
   const filter: Filter = raw && FILTERS.some((f) => f.value === raw) && (raw !== "menunggu" || pendingCount > 0) ? raw : "semua";
+  // Pencarian nama surat (disimpan di URL agar tetap ada saat kembali dari Detail).
+  const query = params.get("q") ?? "";
+  const setQuery = (q: string) =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p);
+        if (q) n.set("q", q);
+        else n.delete("q");
+        return n;
+      },
+      { replace: true },
+    );
+  const matches = useMemo(() => (query.trim() ? new Set(searchSurahs(query).map((x) => x.number)) : null), [query]);
 
   const cards = useMemo(() => {
     if (!data) return [];
     type Entry = { key: string; surah: number; start: number; end: number; node: "item" | "request"; idx: number };
     const entries: Entry[] = [];
     data.items.forEach((it, idx) => {
-      if (filter === "semua" || filter === it.status) entries.push({ key: `h-${it.surah}-${it.ayatStart}-${it.ayatEnd}`, surah: it.surah, start: it.ayatStart, end: it.ayatEnd, node: "item", idx });
+      if (matches && !matches.has(it.surah)) return;
+      if (filter === "semua" || filter === it.status)
+        entries.push({ key: `h-${it.surah}-${it.ayatStart}-${it.ayatEnd}`, surah: it.surah, start: it.ayatStart, end: it.ayatEnd, node: "item", idx });
     });
     data.requests.forEach((r, idx) => {
+      if (matches && !matches.has(r.surah)) return;
       if (filter === "semua" || (filter === "menunggu" && r.status === "pending"))
         entries.push({ key: `r-${r.id}`, surah: r.surah, start: r.ayatStart, end: r.ayatEnd, node: "request", idx });
     });
     return entries.sort((a, b) => a.surah - b.surah || a.start - b.start || a.end - b.end);
-  }, [data, filter]);
+  }, [data, filter, matches]);
 
   const s = data?.summary;
   const add = () => (isAdmin ? navigate("/ajukan") : setAddOpen(true));
@@ -192,7 +214,11 @@ function Beranda({
     <div className="pb-24 sm:pb-12">
       <Hero title="Lanjutkan hafalanmu hari ini" />
       <Page>
-        <section className="-mt-1 flex flex-col gap-3 rounded-[20px] border border-border bg-surface px-[18px] py-4" aria-label="Progres hafalan" data-testid="summary">
+        <section
+          className="-mt-1 flex flex-col gap-3 rounded-[20px] border border-border bg-surface px-[18px] py-4"
+          aria-label="Progres hafalan"
+          data-testid="summary"
+        >
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-sm font-bold">Progres hafalan</h2>
             <span className="text-[13px] text-muted">{s ? `${s.memorized} dari ${s.ayat} ayat` : "…"}</span>
@@ -218,12 +244,36 @@ function Beranda({
 
         <div className="mt-5 flex items-center justify-between gap-3">
           <h2 className="text-[15px] font-bold">
-            {isAdmin ? "Master Hafalan" : "Daftar hafalan"}{" "}
-            <span className="font-normal text-muted">· {data ? `${data.items.length} hafalan` : "…"}</span>
+            {isAdmin ? "Master Hafalan" : "Daftar hafalan"} <span className="font-normal text-muted">· {data ? `${data.items.length} hafalan` : "…"}</span>
           </h2>
           <Button className="max-sm:hidden" icon={<Plus size={18} aria-hidden="true" />} onClick={add}>
             Tambah hafalan
           </Button>
+        </div>
+
+        <div className="relative mt-3 sm:max-w-sm" role="search">
+          <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+            placeholder="Cari nama surat"
+            aria-label="Cari nama surat"
+            enterKeyHint="search"
+            autoComplete="off"
+            className="h-11 w-full rounded-full border border-border bg-surface pl-11 pr-11 text-base text-ink outline-none placeholder:text-muted/80 focus:border-primary focus:ring-2 focus:ring-primary/20 dark:focus:border-accent dark:focus:ring-accent/20 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Hapus pencarian"
+              className="absolute right-1 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         <div className="-mx-4 mt-3 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="toolbar" aria-label="Filter status">
@@ -233,7 +283,17 @@ function Beranda({
                 key={f.value}
                 type="button"
                 aria-pressed={filter === f.value}
-                onClick={() => setParams(f.value === "semua" ? {} : { status: f.value }, { replace: true })}
+                onClick={() =>
+                  setParams(
+                    (p) => {
+                      const n = new URLSearchParams(p);
+                      if (f.value === "semua") n.delete("status");
+                      else n.set("status", f.value);
+                      return n;
+                    },
+                    { replace: true },
+                  )
+                }
                 className={cx(
                   "h-9 rounded-full border px-4 text-sm font-semibold transition",
                   filter === f.value
@@ -260,14 +320,29 @@ function Beranda({
                   onDelete={() => setDeleting(data.items[e.idx]!)}
                 />
               ) : (
-                <RequestCardView key={e.key} req={data.requests[e.idx]!} action={<RequestAction req={data.requests[e.idx]!} onCancel={setCancelling} onDone={reload} />} />
+                <RequestCardView
+                  key={e.key}
+                  req={data.requests[e.idx]!}
+                  action={<RequestAction req={data.requests[e.idx]!} onCancel={setCancelling} onDone={reload} />}
+                />
               ),
             )}
         </ul>
         {data && cards.length === 0 && (
           <div className="mt-4 flex flex-col items-center gap-2 rounded-2xl border border-dashed border-pending-border bg-surface p-8 text-center text-muted">
             <BookOpenCheck size={28} aria-hidden="true" />
-            <p>{data.items.length === 0 ? "Belum ada hafalan di daftarmu." : "Tidak ada hafalan dengan status ini."}</p>
+            <p>
+              {data.items.length === 0 && data.requests.length === 0
+                ? "Belum ada hafalan di daftarmu."
+                : matches
+                  ? `Tidak ada hafalan untuk "${query.trim()}"${filter === "semua" ? "" : " dengan status ini"}.`
+                  : "Tidak ada hafalan dengan status ini."}
+            </p>
+            {matches && (
+              <Button size="sm" variant="secondary" onClick={() => setQuery("")}>
+                Hapus pencarian
+              </Button>
+            )}
           </div>
         )}
       </Page>
@@ -314,7 +389,11 @@ function AddSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
     navigate(to);
   };
   const Option = ({ to, icon, title, text }: { to: string; icon: React.ReactNode; title: string; text: string }) => (
-    <button type="button" onClick={() => go(to)} className="flex w-full items-center gap-3.5 rounded-2xl border border-border bg-surface p-4 text-left hover:bg-bg">
+    <button
+      type="button"
+      onClick={() => go(to)}
+      className="flex w-full items-center gap-3.5 rounded-2xl border border-border bg-surface p-4 text-left hover:bg-bg"
+    >
       <span className="flex size-11 flex-none items-center justify-center rounded-xl bg-primary text-accent-soft">{icon}</span>
       <span className="flex-1">
         <span className="block font-bold">{title}</span>
@@ -448,7 +527,15 @@ function UserDeleteDialog({ item, onClose, onDeleted }: { item: HafalanItem | nu
   );
 }
 
-export function AdminDeleteDialog({ item, onClose, onDeleted }: { item: { masterId: string | null; surah: number; ayatStart: number; ayatEnd: number } | null; onClose: () => void; onDeleted: () => void }) {
+export function AdminDeleteDialog({
+  item,
+  onClose,
+  onDeleted,
+}: {
+  item: { masterId: string | null; surah: number; ayatStart: number; ayatEnd: number } | null;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [users, setUsers] = useState<number | null>(null);
@@ -503,8 +590,8 @@ export function AdminDeleteDialog({ item, onClose, onDeleted }: { item: { master
           "Menghitung pengguna terdampak…"
         ) : (
           <>
-            Hafalan ini akan hilang dari <strong className="text-ink">{users < 0 ? "beberapa" : users} pengguna</strong> yang mengikuti Master. Tindakan ini tidak bisa
-            dibatalkan.
+            Hafalan ini akan hilang dari <strong className="text-ink">{users < 0 ? "beberapa" : users} pengguna</strong> yang mengikuti Master. Tindakan ini
+            tidak bisa dibatalkan.
           </>
         )}
       </p>

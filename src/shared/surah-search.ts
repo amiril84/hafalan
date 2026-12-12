@@ -22,7 +22,7 @@ export function looseKey(s: string): string {
     .replace(/th/g, "t")
     .replace(/kh/g, "h")
     .replace(/q/g, "k")
-    .replace(/[ou]/g, "a")
+    .replace(/o/g, "a")
     .replace(/[ei]/g, "i")
     .replace(/(.)\1+/g, "$1")
     .replace(/h$/, "");
@@ -38,7 +38,11 @@ const arabicKey = (s: string) =>
 
 const INDEX = SURAHS.map((s) => ({ s, latin: looseKey(s.name), arabic: arabicKey(s.arabic), meaning: s.meaning.toLowerCase() }));
 
-/** Cari surat menurut nama Latin (longgar), nomor, nama Arab, atau arti. Urutan: paling relevan dulu. */
+/**
+ * Cari surat menurut nama Latin (longgar), nomor, nama Arab, atau arti.
+ * Hanya kelompok kecocokan terbaik yang dikembalikan: nama sama/diawali kata kunci; bila tidak ada,
+ * nama yang memuat kata kunci; bila tidak ada juga, arti surat. Jadi "nas" → An-Nas, An-Nasr (bukan Yunus).
+ */
 export function searchSurahs(query: string): readonly Surah[] {
   const q = query.trim();
   if (!q) return SURAHS;
@@ -65,5 +69,9 @@ export function searchSurahs(query: string): readonly Surah[] {
     else if (x.meaning.includes(lower)) score = 3;
     if (score >= 0) scored.push([score, x.s]);
   }
-  return scored.sort((a, b) => a[0] - b[0] || a[1].number - b[1].number).map((x) => x[1]);
+  const best = Math.min(...scored.map((x) => Math.max(1, x[0])));
+  return scored
+    .filter((x) => Math.max(1, x[0]) === best)
+    .sort((a, b) => a[0] - b[0] || a[1].number - b[1].number)
+    .map((x) => x[1]);
 }

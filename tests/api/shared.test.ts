@@ -71,5 +71,8 @@ describe("Pencarian surat longgar (§4.6)", async () => {
     expect(searchSurahs("")).toHaveLength(114);
     expect(searchSurahs("xyzwv")).toEqual([]);
     expect(searchSurahs("11").map((s) => s.number)).toEqual([11, 110, 111, 112, 113, 114]);
+    // Hanya kelompok kecocokan terbaik: nama yang sekadar memuat kata kunci tidak ikut.
+    expect(searchSurahs("nas").map((s) => s.number)).toEqual([114, 110]);
+    expect(searchSurahs("nuh").map((s) => s.number)).toEqual([71, 24]);
   });
 });

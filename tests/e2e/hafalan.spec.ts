@@ -24,6 +24,30 @@ test.describe("Tahap 3 — Daftar hafalan", () => {
     await expect(page.getByTestId("count-belum")).toHaveText("25");
     await noHorizontalScroll(page);
 
+    // Cari nama surat (ejaan longgar), digabung dengan filter status, tetap ada setelah kembali dari Detail
+    const search = page.getByRole("searchbox", { name: "Cari nama surat" });
+    await search.fill("al baqoroh");
+    await expect(cards).toHaveCount(4); // 4 hafalan Al-Baqarah di Master
+    await expect(page.getByTestId("hafalan-list")).not.toContainText("Ali 'Imran");
+    await expect(page).toHaveURL(/q=al\+baqoroh/);
+    await page.getByRole("button", { name: "Proses" }).click();
+    await expect(page.getByText('Tidak ada hafalan untuk "al baqoroh" dengan status ini.')).toBeVisible();
+    await page.getByRole("button", { name: "Semua" }).click();
+    await expect(cards).toHaveCount(4); // 4 hafalan Al-Baqarah di Master
+    await cards.first().getByRole("link").first().click();
+    await expect(page).toHaveURL("/hafalan/2/183-188");
+    await page.goBack();
+    await expect(search).toHaveValue("al baqoroh");
+    await expect(cards).toHaveCount(4); // 4 hafalan Al-Baqarah di Master
+    await search.fill("nuh");
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText("Nuh");
+    await search.fill("xyzwv");
+    await expect(cards).toHaveCount(0);
+    await page.getByRole("button", { name: "Hapus pencarian" }).last().click();
+    await expect(search).toHaveValue("");
+    await expect(cards).toHaveCount(25);
+
     // Hapus satu card (disembunyikan hanya untuk user ini)
     await page.getByRole("button", { name: "Menu Al-Baqarah 255" }).click();
     await page.getByRole("button", { name: "Hapus dari daftarku" }).click();

@@ -188,6 +188,8 @@ Setelah user memilih salah satu, kedua opsi tetap tersedia lewat tombol **"+ Tam
 
 Untuk admin, tombol ini langsung membuka form tambah ke Master.
 
+**Cari nama surat**: kotak pencarian di atas filter. Card disaring menurut nama surat, dengan ejaan longgar yang sama seperti form Ajukan (§4.6): "baqoroh", "yasin", nomor surat, atau nama Arab. Pencarian bisa digabung dengan filter status. Kata kunci disimpan di URL (`?q=`), sehingga tetap ada saat kembali dari Detail. Tombol × atau Esc menghapusnya.
+
 **Filter** (chip yang bisa di-scroll horizontal): Semua · Belum · Proses · Sudah hafal. Chip **Menunggu** muncul jika ada permintaan yang belum diputuskan.
 
 **Daftar card**:
