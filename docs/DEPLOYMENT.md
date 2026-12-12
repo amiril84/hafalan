@@ -95,6 +95,11 @@ curl -s https://hafalanku.masaril.dev/api/health
 Migrasi D1 (`migrations/000N_*.sql`) diterapkan otomatis oleh perintah deploy Workers Builds
 (`wrangler d1 migrations apply DB --remote`) sebelum Worker baru aktif.
 
+Teks ayat: Worker membaca Cache API → tabel D1 `quran_surah` (salinan permanen, migrasi 0004) →
+equran.id. Surat yang pernah dibuka tersimpan permanen di D1, jadi tetap tampil walau cache edge
+kedaluwarsa atau equran.id sedang tidak bisa diakses. Untuk memperbarui satu surat dari sumber:
+`npx wrangler d1 execute hafalanku-db --remote --command "DELETE FROM quran_surah WHERE surah = N"`.
+
 ### Uji login pertama (mulai Tahap 2)
 
 1. Pastikan langkah 3 (Email Sending) dan langkah 4 (secret) sudah selesai.

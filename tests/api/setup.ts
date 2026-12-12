@@ -12,6 +12,7 @@ beforeEach(async () => {
   const DB = env.DB;
   await DB.batch([
     DB.prepare("DELETE FROM ayat_progress"),
+    DB.prepare("DELETE FROM quran_surah"),
     DB.prepare("DELETE FROM user_master_items"),
     DB.prepare("DELETE FROM user_hafalan"),
     DB.prepare("DELETE FROM hafalan_requests"),

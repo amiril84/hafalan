@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HafalanDetailResponse, HafalanListResponse, SurahText } from "../../src/shared/types";
-import { quranSource } from "../../src/worker/lib/quran";
+import { cacheKey, quranSource } from "../../src/worker/lib/quran";
 import { ADMIN_EMAIL, captureMail, client, env, login, registerUser, type Client } from "./helpers";
 
 const M = (n: number) => `5eed0000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
@@ -28,7 +28,7 @@ function fakeSurah(n: number, count: number): SurahText {
 
 describe("GET /api/quran/surah/:n (proxy + cache, §9.3)", () => {
   it("mengambil dari hulu sekali, lalu dari Cache API; mendukung from/to", async () => {
-    const spy = vi.spyOn(quranSource, "fetchSurah").mockImplementation(async (n) => fakeSurah(n, 11));
+    const spy = vi.spyOn(quranSource, "fetchSurah").mockImplementation(async (n) => fakeSurah(n, 118));
     const u = await registerUser(admin, mail, "a@example.com");
     const r1 = await u.call<SurahText>("GET", "/quran/surah/23?from=1&to=3");
     expect(r1.status).toBe(200);
@@ -36,8 +36,38 @@ describe("GET /api/quran/surah/:n (proxy + cache, §9.3)", () => {
     expect(r1.body.ayat[0]).toMatchObject({ arab: "عربي 1", latin: "latin 1", id: "terjemahan 1" });
     expect(r1.res.headers.get("cache-control")).toContain("max-age=");
     const r2 = await u.call<SurahText>("GET", "/quran/surah/23");
-    expect(r2.body.ayat).toHaveLength(11);
+    expect(r2.body.ayat).toHaveLength(118);
     expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+  });
+
+  it("salinan permanen di D1: setelah cache kosong & equran down, ayat tetap tersaji", async () => {
+    const spy = vi.spyOn(quranSource, "fetchSurah").mockImplementation(async (n) => fakeSurah(n, 4));
+    const u = await registerUser(admin, mail, "a@example.com");
+    expect((await u.call("GET", "/quran/surah/112")).status).toBe(200);
+    const row = await env.DB.prepare("SELECT ayat_count, source FROM quran_surah WHERE surah = 112").first();
+    expect(row).toEqual({ ayat_count: 4, source: "equran.id/api/v2" });
+
+    // Cache edge kosong (kedaluwarsa/tergusur) dan equran sedang down
+    await (caches as unknown as { default: Cache }).default.delete(cacheKey(112));
+    spy.mockRejectedValue(new Error("down"));
+    const r = await u.call<SurahText>("GET", "/quran/surah/112?from=2&to=3");
+    expect(r.status).toBe(200);
+    expect(r.body.ayat.map((a) => a.n)).toEqual([2, 3]);
+    expect(spy).toHaveBeenCalledTimes(1); // hanya pengambilan pertama
+    // Cache edge terisi lagi dari D1
+    expect(await (caches as unknown as { default: Cache }).default.match(cacheKey(112))).toBeTruthy();
+    spy.mockRestore();
+  });
+
+  it("data hulu yang tidak lengkap tidak disimpan permanen", async () => {
+    const spy = vi.spyOn(quranSource, "fetchSurah").mockImplementation(async (n) => fakeSurah(n, 3)); // Al-Kautsar 3 ayat → lengkap
+    const u = await registerUser(admin, mail, "a@example.com");
+    await u.call("GET", "/quran/surah/108");
+    spy.mockImplementation(async (n) => fakeSurah(n, 5)); // Al-'Asr seharusnya 3 ayat → tidak cocok
+    await u.call("GET", "/quran/surah/103");
+    const rows = await env.DB.prepare("SELECT surah FROM quran_surah WHERE surah IN (103, 108) ORDER BY surah").all();
+    expect(rows.results).toEqual([{ surah: 108 }]);
     spy.mockRestore();
   });
 

@@ -25,7 +25,7 @@ quran.get("/surah/:n", async (c) => {
 
   let data: SurahText;
   try {
-    data = await getSurahText(n, c.executionCtx);
+    data = await getSurahText(c.env.DB, n, c.executionCtx);
   } catch (err) {
     console.error("quran: gagal mengambil surat", n, (err as Error).message);
     return fail(c, 502, "quran_unavailable", "Data Al-Qur'an sedang tidak dapat dimuat. Coba lagi sebentar lagi.");
