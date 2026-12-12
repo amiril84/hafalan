@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { DEFAULT_QARI, isQariId, QARIS, type QariId } from "../../shared/qari";
-import { concatMp3, parseMp3, type ParsedMp3, type Segment } from "./mp3";
+import { concatMp3, GAP_SECONDS, parseMp3, type ParsedMp3, type Segment } from "./mp3";
+
+export { GAP_SECONDS };
 
 /**
  * Pemutar audio murattal (§6). Singleton di luar React, satu elemen <audio> dipakai ulang
@@ -13,8 +15,6 @@ import { concatMp3, parseMp3, type ParsedMp3, type Segment } from "./mp3";
 
 export type Repeat = 1 | 2 | 3;
 export const REPEATS: Repeat[] = [1, 2, 3];
-/** Jeda hening antar-ayat / antar-ulangan (detik). */
-export const GAP_SECONDS = 0.3;
 /** Bagian pertama Putar Semua dibatasi agar cepat mulai; hafalan panjang dipecah per bagian. */
 const FIRST_PART_BYTES = 4 * 1024 * 1024;
 const PART_BYTES = 16 * 1024 * 1024;

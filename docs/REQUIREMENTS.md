@@ -277,6 +277,8 @@ Di ponsel, toolbar diringkas: tombol pengulangan dan **Putar Semua** tetap terli
 
 ### 4.6 Ajukan / Tambah Hafalan (form)
 
+> Audio: rentang baru otomatis bisa memakai Putar Semua. Mode **Satu surat** menghasilkan audio besar (Al-Baqarah ±137 MB untuk as-Sudais). Kerjakan checklist di [docs/AUDIO-LESSONS.md §5](AUDIO-LESSONS.md#5-checklist-untuk-fitur-tambah-hafalan-tahap-7-dan-qari-baru) sebelum fitur ini dirilis.
+
 Form yang sama dipakai oleh **user** (mengajukan permintaan) dan **admin** (menambah ke Master). Form dirancang agar tidak penuh di iPhone. Di ponsel tampil sebagai halaman penuh atau *bottom sheet* tinggi; di desktop sebagai dialog.
 
 1. **Pilih Surat**: tombol yang membuka daftar 114 surat, berisi:
@@ -436,6 +438,8 @@ Catatan teknis:
 ---
 
 ## 6. Pemutar Audio
+
+> Sebelum mengubah pemutar, menambah qari, atau membuat fitur yang menghasilkan rentang baru (Tambah Hafalan §4.6), baca **[docs/AUDIO-LESSONS.md](AUDIO-LESSONS.md)**: pelajaran dari masalah bunyi "cetek" di Putar Semua, aturan wajib, dan checklist rentang panjang.
 
 - **Qari** (K14): dua pilihan, disimpan di perangkat, default as-Sudais. Dipilih di menu akun, atau di panel "Settings" di ponsel.
   - Syaikh Abdurrahman as-Sudais: CDN equran.id, sama dengan field `audio["03"]`.
@@ -929,7 +933,7 @@ hafalan/
 | 4. Detail & progres | Detail Hafalan, tandai hafal, navigasi antar-hafalan | Alur menghafal berjalan |
 | 5. Audio | Mini-player, pengulangan, Putar Semua, Media Session | Bisa diputar di iPhone dengan layar terkunci |
 | 6. Tafsir | Halaman tafsir, tiga sumber, salin | — |
-| 7. Permintaan & Admin | Form ajukan (3 mode), tab Permintaan + approval + email notifikasi, Master CRUD, Pengguna & perangkat | Alur approval berjalan end-to-end |
+| 7. Permintaan & Admin | Form ajukan (3 mode), tab Permintaan + approval + email notifikasi, Master CRUD, Pengguna & perangkat | Alur approval berjalan end-to-end; checklist audio rentang panjang di `docs/AUDIO-LESSONS.md` §5 terpenuhi |
 | 8. Poles | Landing page, PWA, mode gelap, aksesibilitas, uji lintas perangkat | Siap dipakai |
 
 ### Kriteria penerimaan utama

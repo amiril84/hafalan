@@ -11,6 +11,9 @@
  * global_gain per granule agar gema tidak terputus mendadak.
  */
 
+/** Jeda hening antar-ayat / antar-ulangan (detik). */
+export const GAP_SECONDS = 0.3;
+
 const BITRATES_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
 const BITRATES_V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
 const SAMPLE_RATES: Record<number, number[]> = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
