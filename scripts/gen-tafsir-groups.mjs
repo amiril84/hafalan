@@ -1,5 +1,5 @@
 // Menghasilkan src/shared/tafsir-groups.ts: kelompok ayat yang dibahas sekaligus pada edisi tafsir
-// spa5k/tafsir_api (Al-Mukhtashar & As-Sa'di), dari rilis yang dikunci di TAFSIR_API_VERSION.
+// spa5k/tafsir_api (Al-Mukhtashar), dari rilis yang dikunci di TAFSIR_API_VERSION.
 // Dalam dataset, ayat yang dibahas bersama berisi teks yang persis sama; Worker mengambil tafsir per
 // ayat (file kecil), jadi kelompoknya dihitung di sini sekali saja.
 // Jalankan: node scripts/gen-tafsir-groups.mjs   (butuh akses ke raw.githubusercontent.com)
@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const shared = readFileSync(new URL("../src/shared/tafsir.ts", import.meta.url), "utf8");
 const version = /TAFSIR_API_VERSION = "([^"]+)"/.exec(shared)?.[1];
 if (!version) throw new Error("TAFSIR_API_VERSION tidak ditemukan di src/shared/tafsir.ts");
-const editions = { mukhtashar: "indonesian-mokhtasar", saadi: "id-tafsir-as-saadi" };
+const editions = { mukhtashar: "indonesian-mokhtasar" };
 const surahsSrc = readFileSync(new URL("../src/shared/surahs.ts", import.meta.url), "utf8");
 const counts = [...surahsSrc.matchAll(/^\s*\[(\d+), "[^"]*", "[^"]*", (\d+),/gm)].map((m) => Number(m[2]));
 if (counts.length !== 114) throw new Error("Daftar surat tidak lengkap");
@@ -68,22 +68,16 @@ const file = `/**
  *
  * File ini DIHASILKAN oleh scripts/gen-tafsir-groups.mjs — jangan diedit manual.
  */
-export const TAFSIR_GROUPS: Record<"mukhtashar" | "saadi", Record<number, Array<[number, number]>>> = {
+export const TAFSIR_GROUPS: Record<"mukhtashar", Record<number, Array<[number, number]>>> = {
   mukhtashar: {
 ${fmt(out.mukhtashar)}
-  },
-  saadi: {
-${fmt(out.saadi)}
   },
 };
 
 /** Ayat yang tidak punya teks tafsir di edisi tersebut (empty_ayahs.json pada dataset). */
-export const TAFSIR_EMPTY: Record<"mukhtashar" | "saadi", Record<number, number[]>> = {
+export const TAFSIR_EMPTY: Record<"mukhtashar", Record<number, number[]>> = {
   mukhtashar: {
 ${fmtList(empty.mukhtashar)}
-  },
-  saadi: {
-${fmtList(empty.saadi)}
   },
 };
 `;

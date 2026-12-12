@@ -6,7 +6,7 @@ import { useAuth } from "../lib/auth";
 
 const FEATURES = [
   { icon: Headphones, title: "Murattal as-Sudais", text: "Putar per ayat atau semua, dengan pengulangan 1×/2×/3×." },
-  { icon: BookOpen, title: "Terjemahan & tafsir", text: "Al-Mukhtashar, As-Sa'di, dan Kemenag per ayat." },
+  { icon: BookOpen, title: "Terjemahan & tafsir", text: "Al-Mukhtashar dan Kemenag per ayat." },
   { icon: Repeat, title: "Catat progres", text: "Tandai ayat yang sudah hafal dan pantau kemajuanmu." },
   { icon: Smartphone, title: "Di layar utama ponsel", text: "Pasang seperti aplikasi di iPhone dan Android." },
 ];
@@ -27,10 +27,11 @@ export function Landing() {
             <span className="text-xl font-extrabold tracking-tight">Hafalan Ku</span>
           </div>
           <div className="flex max-w-xl flex-col gap-3">
-            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Menghafal ayat-ayat pilihan <span className="whitespace-nowrap">Al-Qur'an</span></h1>
+            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+              Menghafal ayat-ayat pilihan <span className="whitespace-nowrap">Al-Qur'an</span>
+            </h1>
             <p className="text-base text-header-muted">
-              Web app privat untuk menyusun daftar hafalan, mendengarkan murattal, dan membaca terjemahan serta
-              tafsir per ayat. Akses khusus undangan.
+              Web app privat untuk menyusun daftar hafalan, mendengarkan murattal, dan membaca terjemahan serta tafsir per ayat. Akses khusus undangan.
             </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
@@ -41,7 +42,10 @@ export function Landing() {
               <LogIn size={18} aria-hidden="true" />
               Masuk
             </Link>
-            <Link to="/daftar" className="inline-flex min-h-11 items-center justify-center text-[15px] font-semibold text-primary-ink underline decoration-accent underline-offset-4">
+            <Link
+              to="/daftar"
+              className="inline-flex min-h-11 items-center justify-center text-[15px] font-semibold text-primary-ink underline decoration-accent underline-offset-4"
+            >
               Punya kode undangan? Daftar
             </Link>
           </div>
@@ -57,8 +61,7 @@ export function Landing() {
             وَلَقَدْ يَسَّرْنَا الْقُرْاٰنَ لِلذِّكْرِ فَهَلْ مِنْ مُّدَّكِرٍ
           </p>
           <p className="mt-3 text-[15px] leading-relaxed text-ink">
-            “Sungguh, Kami benar-benar telah memudahkan Al-Qur’an sebagai pelajaran. Maka, adakah orang yang mau
-            mengambil pelajaran?”
+            “Sungguh, Kami benar-benar telah memudahkan Al-Qur’an sebagai pelajaran. Maka, adakah orang yang mau mengambil pelajaran?”
           </p>
         </section>
 
@@ -75,15 +78,11 @@ export function Landing() {
             </li>
           ))}
         </ul>
-
       </main>
 
       <footer className="border-t border-border px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 text-center text-xs text-muted">
         <p>Akses khusus undangan.</p>
-        <p className="mt-1">
-          Data Al-Qur'an, terjemahan, dan audio: equran.id · Tafsir Al-Mukhtashar & As-Sa'di: QuranEnc via
-          spa5k/tafsir_api
-        </p>
+        <p className="mt-1">Data Al-Qur'an, terjemahan, dan audio: equran.id · Tafsir Al-Mukhtashar: QuranEnc via spa5k/tafsir_api</p>
       </footer>
     </div>
   );

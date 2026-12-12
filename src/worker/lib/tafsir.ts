@@ -37,7 +37,7 @@ export function tafsirCacheKey(source: TafsirSourceId, surah: number, ayat: numb
 }
 
 /** Rentang ayat yang dibahas sekaligus pada edisi spa5k (dari indeks yang dibundel). */
-export function spa5kGroup(source: "mukhtashar" | "saadi", surah: number, ayat: number): { from: number; to: number } {
+export function spa5kGroup(source: "mukhtashar", surah: number, ayat: number): { from: number; to: number } {
   const g = TAFSIR_GROUPS[source][surah]?.find(([f, t]) => ayat >= f && ayat <= t);
   return g ? { from: g[0], to: g[1] } : { from: ayat, to: ayat };
 }

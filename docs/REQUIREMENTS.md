@@ -14,6 +14,7 @@
 |---|---|
 | 1.0 | Draf awal. Satu daftar hafalan yang sama untuk semua pengguna. |
 | 1.1 | Setiap pengguna punya daftar hafalan sendiri; daftar admin menjadi **Master Hafalan** yang bisa diikuti; user bisa mengajukan hafalan baru dengan approval admin; notifikasi email; mode tambah "Satu surat"; Tema A; tiga sumber tafsir. |
+| 1.1a | Tafsir As-Sa'di dihapus atas permintaan pengguna; tinggal Al-Mukhtashar (default) dan Kemenag (migrasi 0006). |
 
 ---
 
@@ -318,14 +319,9 @@ Form yang sama dipakai oleh **user** (mengajukan permintaan) dan **admin** (mena
 3. **Tafsir**: teks lengkap dengan paragraf terjaga.
 4. **Sumber**: nama kitab tafsir, penulis atau penyusun, dan sumber datanya.
 
-**Pilihan sumber tafsir**: segmented control **Al-Mukhtashar** (default) · **As-Sa'di** · **Kemenag**. Pilihan terakhir diingat di perangkat.
+**Pilihan sumber tafsir**: segmented control **Al-Mukhtashar** (default) · **Kemenag**. Pilihan terakhir diingat di perangkat; pilihan lama yang tidak lagi tersedia (As-Sa'di) kembali ke default.
 
-**Ayat yang dibahas bersama**: sebagian sumber membahas beberapa ayat sekaligus. As-Sa'di paling sering (misal Al-Baqarah 198–202): teksnya berisi kutipan terjemahan semua ayat, lalu bagian berpenanda "(198) …", "(199) …", "(200-202) …".
-- Halaman menampilkan **hanya bagian ayat yang dibuka** (penanda "(N)" sampai penanda berikutnya), dengan keterangan *"Bagian ayat 199 dari pembahasan As-Sa'di untuk ayat 198–202"* dan tombol **Tampilkan pembahasan lengkap**.
-- Jika penandanya berupa rentang ("(200-202)"), Syaikh As-Sa'di memang menjelaskan ayat-ayat itu bersama; bagian itu tampil untuk setiap ayat di dalamnya.
-- Jika ayat tidak punya penanda (68 dari 6.236 ayat, misal Al-Fatihah 3), seluruh pembahasan kelompok ditampilkan dengan keterangan *"As-Sa'di membahas ayat 1–7 sekaligus"*.
-- Yang disalin adalah teks yang sedang tampil, beserta rentang ayatnya.
-- Logika pemotongan: `tafsirPart()` di `src/shared/tafsir.ts`. Jika sumber memang tidak memuat tafsir untuk suatu ayat (As-Sa'di 72:11), halaman menampilkan *"… tidak memuat penjelasan untuk ayat ini. Coba sumber tafsir lain."*
+**Ayat yang dibahas bersama**: sebagian sumber membahas beberapa ayat sekaligus (misal Kemenag Al-Baqarah 127–129, Al-Mukhtashar Al-Baqarah 3–4). Halaman menampilkan pembahasan itu dengan keterangan *"Kemenag membahas ayat 127–129 sekaligus. Penjelasan di bawah ini berlaku untuk ayat-ayat tersebut."* Yang disalin menyertakan rentang ayatnya. Jika sumber tidak memuat tafsir untuk suatu ayat, halaman menampilkan *"… tidak memuat penjelasan untuk ayat ini. Coba sumber tafsir lain."*
 
 Kutipan Arab di dalam teks tafsir memakai font mushaf.
 
@@ -528,10 +524,9 @@ Ketentuan:
 | Sumber | Karakter | Akses data |
 |---|---|---|
 | **Tafsir Al-Mukhtashar** (Markaz Tafsir li ad-Dirasat al-Qur'aniyah, Riyadh) — **default** | Ringkas dan padat, sekitar 1 paragraf per ayat | Dataset terbuka `spa5k/tafsir_api`, edisi `indonesian-mokhtasar` (bersumber dari QuranEnc) |
-| **Tafsir As-Sa'di** (*Taisir al-Karim ar-Rahman*, Syaikh Abdurrahman as-Sa'di) | Menengah; bahasanya mudah dan banyak faedah | Dataset terbuka `spa5k/tafsir_api`, edisi `id-tafsir-as-saadi` |
 | **Tafsir Kemenag RI** (Tahlili) | Resmi Kementerian Agama; panjang dan detail | equran.id `/tafsir/{nomor}` |
 
-Data tafsir dari `spa5k/tafsir_api` diambil per ayat via `raw.githubusercontent.com`, dari rilis yang **dikunci** (`TAFSIR_API_VERSION` di `src/shared/tafsir.ts`, saat ini `v1.2.3`) agar teks tidak berubah diam-diam. File per surat As-Sa'di bisa ±1,8 MB (Al-Baqarah), terlalu berat untuk diurai di Worker, jadi diambil per ayat. Pembagian ayat yang dibahas bersama dan daftar ayat tanpa tafsir dihitung sekali dari rilis tersebut oleh `scripts/gen-tafsir-groups.mjs` menjadi `src/shared/tafsir-groups.ts` (hanya dipakai Worker). Jalankan ulang skrip itu bila versi dinaikkan.
+Data tafsir dari `spa5k/tafsir_api` diambil per ayat via `raw.githubusercontent.com`, dari rilis yang **dikunci** (`TAFSIR_API_VERSION` di `src/shared/tafsir.ts`, saat ini `v1.2.3`) agar teks tidak berubah diam-diam. Pengambilan per ayat menjaga beban urai di Worker tetap kecil. Pembagian ayat yang dibahas bersama dan daftar ayat tanpa tafsir dihitung sekali dari rilis tersebut oleh `scripts/gen-tafsir-groups.mjs` menjadi `src/shared/tafsir-groups.ts` (hanya dipakai Worker). Jalankan ulang skrip itu bila versi dinaikkan.
 
 Tafsir Kemenag hanya tersedia per surat di equran.id (`/tafsir/{nomor}`, ±0,67 MB untuk Al-Baqarah), jadi satu surat diambil sekaligus dan pengelompokannya dihitung dari teks yang sama berurutan.
 
@@ -680,8 +675,8 @@ CREATE TABLE quran_surah (                         -- migrasi 0004
   source      TEXT NOT NULL DEFAULT 'equran.id/api/v2',
   fetched_at  INTEGER NOT NULL
 );
-CREATE TABLE quran_tafsir (                        -- migrasi 0005
-  source      TEXT NOT NULL CHECK (source IN ('mukhtashar','saadi','kemenag')),
+CREATE TABLE quran_tafsir (                        -- migrasi 0005, dibangun ulang di 0006
+  source      TEXT NOT NULL CHECK (source IN ('mukhtashar','kemenag')),
   surah       INTEGER NOT NULL CHECK (surah BETWEEN 1 AND 114),
   ayat_from   INTEGER NOT NULL,                    -- kelompok ayat yang dibahas bersama
   ayat_to     INTEGER NOT NULL,
@@ -764,7 +759,7 @@ Semua di bawah `/api`, berformat JSON. Endpoint selain auth mewajibkan sesi. End
 | DELETE | `/api/requests/:id` | Batalkan permintaan yang masih menunggu |
 | POST | `/api/requests/:id/dismiss` | Tutup card "Ditolak" |
 | GET | `/api/quran/surah/:n` | Proxy + cache equran `/surat/:n` |
-| GET | `/api/quran/tafsir/:source/:surah/:ayat` | Tafsir per ayat; `source` ∈ `mukhtashar`, `saadi`, `kemenag` |
+| GET | `/api/quran/tafsir/:source/:surah/:ayat` | Tafsir per ayat; `source` ∈ `mukhtashar`, `kemenag` |
 
 ### 11.3 Admin
 
@@ -905,7 +900,7 @@ Cloudflare Worker "hafalanku"
   └─ Cron Trigger   → bersih-bersih harian
         │
         ├──► equran.id API v2 (teks, terjemahan, tafsir Kemenag)
-        ├──► dataset tafsir terbuka (Al-Mukhtashar, As-Sa'di)
+        ├──► dataset tafsir terbuka (Al-Mukhtashar)
         └──► audio per ayat: CDN equran (as-Sudais) & everyayah.com (asy-Syuraim), lewat /api/audio
 ```
 
@@ -963,7 +958,7 @@ hafalan/
 | 3. Daftar hafalan | Sambutan, Ikuti Master, halaman Master, Beranda + card + status, hapus | User bisa menyusun daftar dari Master |
 | 4. Detail & progres | Detail Hafalan, tandai hafal, navigasi antar-hafalan | Alur menghafal berjalan |
 | 5. Audio | Mini-player, pengulangan, Putar Semua, Media Session | Bisa diputar di iPhone dengan layar terkunci |
-| 6. Tafsir | Halaman tafsir, tiga sumber, salin | — |
+| 6. Tafsir | Halaman tafsir, dua sumber, salin | — |
 | 7. Permintaan & Admin | Form ajukan (3 mode), tab Permintaan + approval + email notifikasi, Master CRUD, Pengguna & perangkat | Alur approval berjalan end-to-end; checklist audio rentang panjang di `docs/AUDIO-LESSONS.md` §5 terpenuhi |
 | 8. Poles | Landing page, PWA, mode gelap, aksesibilitas, uji lintas perangkat | Siap dipakai |
 
@@ -1002,7 +997,7 @@ hafalan/
 
 | # | Hal | Keputusan |
 |---|---|---|
-| K1 | Sumber tafsir | Tiga sumber sebagai tab: Al-Mukhtashar (default), As-Sa'di, Kemenag |
+| K1 | Sumber tafsir | Dua sumber sebagai tab: Al-Mukhtashar (default), Kemenag. As-Sa'di sempat tersedia lalu dihapus atas permintaan pengguna |
 | K2 | Tema warna | Tema A — Hijau Emas Klasik (§13.3) |
 | K3 | Mengikuti Master | Berlangganan: tambahan admin otomatis muncul di pengikut |
 | K4 | User menghapus item Master | Disembunyikan untuk user itu saja; bisa dimunculkan lagi |

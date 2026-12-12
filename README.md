@@ -49,5 +49,5 @@ npm run typecheck
 ## Atribusi data
 
 Teks Al-Qur'an, terjemahan, transliterasi, tafsir Kemenag, dan audio murattal: [equran.id](https://equran.id).
-Tafsir Al-Mukhtashar & As-Sa'di (Indonesia): QuranEnc melalui dataset `spa5k/tafsir_api`.
+Tafsir Al-Mukhtashar (Indonesia): QuranEnc melalui dataset `spa5k/tafsir_api`.
 Font mushaf: LPMQ Isep Misbah — Lajnah Pentashihan Mushaf Al-Qur'an, Kemenag RI.
