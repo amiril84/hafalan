@@ -1,8 +1,39 @@
-import { createBrowserRouter } from "react-router";
-import { ComingSoon } from "./pages/ComingSoon";
+import { createBrowserRouter, Navigate } from "react-router";
+import { AdminOnly, AppShell } from "./components/AppShell";
+import { AdminLayout, AdminPlaceholder } from "./pages/admin/AdminLayout";
+import { AdminInvites } from "./pages/admin/Invites";
+import { Home } from "./pages/Home";
+import { Landing } from "./pages/Landing";
+import { Login } from "./pages/Login";
 import { NotFound } from "./pages/NotFound";
+import { Register } from "./pages/Register";
 
 export const router = createBrowserRouter([
-  { path: "/", element: <ComingSoon /> },
+  { path: "/", element: <Landing /> },
+  { path: "/masuk", element: <Login /> },
+  { path: "/daftar", element: <Register /> },
+  { path: "/undangan/:code", element: <Register /> },
+  {
+    element: <AppShell />,
+    children: [
+      { path: "/beranda", element: <Home /> },
+      {
+        path: "/admin",
+        element: <AdminOnly />,
+        children: [
+          {
+            element: <AdminLayout />,
+            children: [
+              { index: true, element: <Navigate to="/admin/master" replace /> },
+              { path: "master", element: <AdminPlaceholder title="Master Hafalan" stage={3} /> },
+              { path: "permintaan", element: <AdminPlaceholder title="Permintaan" stage={7} /> },
+              { path: "undangan", element: <AdminInvites /> },
+              { path: "pengguna", element: <AdminPlaceholder title="Pengguna" stage={7} /> },
+            ],
+          },
+        ],
+      },
+    ],
+  },
   { path: "*", element: <NotFound /> },
 ]);

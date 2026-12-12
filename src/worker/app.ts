@@ -1,6 +1,12 @@
 import { Hono } from "hono";
 import type { AppEnv } from "./env";
+import { devOutboxEnabled, readOutbox } from "./lib/dev-outbox";
+import { checkOrigin, loadSession, requireAdmin } from "./middleware/auth";
+import { adminInvites } from "./routes/admin/invites";
+import { auth } from "./routes/auth";
 import { health } from "./routes/health";
+import { invites } from "./routes/invites";
+import { me } from "./routes/me";
 
 export const app = new Hono<AppEnv>().basePath("/api");
 
@@ -16,7 +22,24 @@ app.use("*", async (c, next) => {
   if (!h.has("Cache-Control")) h.set("Cache-Control", "no-store");
 });
 
+app.use("*", checkOrigin);
+app.use("*", loadSession);
+
 app.route("/health", health);
+app.route("/auth", auth);
+app.route("/invites", invites);
+app.route("/me", me);
+
+const admin = new Hono<AppEnv>();
+admin.use("*", requireAdmin);
+admin.route("/invites", adminInvites);
+app.route("/admin", admin);
+
+// Khusus pengembangan lokal/E2E: lihat email yang "terkirim" (lihat lib/dev-outbox.ts).
+app.get("/__dev/outbox", (c) => {
+  if (!devOutboxEnabled(c.env, c.req.url)) return c.json({ error: "not_found", message: "Endpoint tidak ditemukan." }, 404);
+  return c.json({ messages: readOutbox(c.req.query("to")) });
+});
 
 app.notFound((c) => c.json({ error: "not_found", message: "Endpoint tidak ditemukan." }, 404));
 

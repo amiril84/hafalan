@@ -1,3 +1,6 @@
 # Salin menjadi .dev.vars untuk pengembangan lokal (file .dev.vars tidak di-commit).
 ADMIN_EMAIL=admin@example.com
 OTP_PEPPER=ganti-dengan-string-acak-32-byte
+# Email OTP tidak dikirim, melainkan ditampung di http://localhost:8787/api/__dev/outbox
+# (hanya aktif bila DEV_OUTBOX=1 DAN host = localhost). JANGAN pernah set di produksi.
+DEV_OUTBOX=1

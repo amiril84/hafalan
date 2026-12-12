@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:api": "wrangler dev",
+    "dev:api": "wrangler dev --local-upstream localhost:8787",
     "build": "vite build",
-    "preview": "npm run build && wrangler dev",
+    "preview": "npm run build && wrangler dev --local-upstream localhost:8787",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",

@@ -1,14 +1,8 @@
-import { BookOpen, CircleCheck, Headphones, LoaderCircle, Repeat, Smartphone, TriangleAlert } from "lucide-react";
-import { useEffect, useState } from "react";
-import { api } from "../lib/api";
+import { BookOpen, Headphones, LogIn, Repeat, Smartphone } from "lucide-react";
+import { Link, Navigate } from "react-router";
 import { HeaderOrnament, LogoMark } from "../components/Logo";
-
-interface Health {
-  ok: boolean;
-  master?: { items: number; ayat: number };
-}
-
-type Status = { state: "loading" } | { state: "ok"; health: Health } | { state: "error" };
+import { Spinner } from "../components/ui";
+import { useAuth } from "../lib/auth";
 
 const FEATURES = [
   { icon: Headphones, title: "Murattal as-Sudais", text: "Putar per ayat atau semua, dengan pengulangan 1×/2×/3×." },
@@ -17,19 +11,11 @@ const FEATURES = [
   { icon: Smartphone, title: "Di layar utama ponsel", text: "Pasang seperti aplikasi di iPhone dan Android." },
 ];
 
-/** Halaman sementara Tahap 1 (Fondasi): bertema Tema A dan mengecek /api/health. */
-export function ComingSoon() {
-  const [status, setStatus] = useState<Status>({ state: "loading" });
-
-  useEffect(() => {
-    let alive = true;
-    api<Health>("/health")
-      .then((health) => alive && setStatus(health.ok ? { state: "ok", health } : { state: "error" }))
-      .catch(() => alive && setStatus({ state: "error" }));
-    return () => {
-      alive = false;
-    };
-  }, []);
+/** Landing page publik (§4.1). Sudah login → /beranda. */
+export function Landing() {
+  const { me, loading } = useAuth();
+  if (loading) return <Spinner />;
+  if (me) return <Navigate to="/beranda" replace />;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -41,14 +27,23 @@ export function ComingSoon() {
             <span className="text-xl font-extrabold tracking-tight">Hafalan Ku</span>
           </div>
           <div className="flex max-w-xl flex-col gap-3">
-            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-bold text-[#0F3D2E]">
-              Sedang dibangun
-            </span>
             <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Menghafal ayat-ayat pilihan <span className="whitespace-nowrap">Al-Qur'an</span></h1>
             <p className="text-base text-header-muted">
               Web app privat untuk menyusun daftar hafalan, mendengarkan murattal, dan membaca terjemahan serta
               tafsir per ayat. Akses khusus undangan.
             </p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+            <Link
+              to="/masuk"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-accent-soft px-7 text-base font-bold text-[#0F3D2E] transition hover:brightness-105 sm:w-fit"
+            >
+              <LogIn size={18} aria-hidden="true" />
+              Masuk
+            </Link>
+            <Link to="/daftar" className="inline-flex min-h-11 items-center justify-center text-[15px] font-semibold text-primary-ink underline decoration-accent underline-offset-4">
+              Punya kode undangan? Daftar
+            </Link>
           </div>
         </div>
       </header>
@@ -81,36 +76,6 @@ export function ComingSoon() {
           ))}
         </ul>
 
-        <section
-          aria-live="polite"
-          data-testid="health"
-          data-state={status.state}
-          className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4 text-sm"
-        >
-          {status.state === "loading" && (
-            <>
-              <LoaderCircle size={20} className="animate-spin text-muted" aria-hidden="true" />
-              <span className="text-muted">Memeriksa server…</span>
-            </>
-          )}
-          {status.state === "ok" && (
-            <>
-              <CircleCheck size={20} className="text-done" aria-hidden="true" />
-              <span>
-                Server terhubung · Master Hafalan:{" "}
-                <strong>
-                  {status.health.master?.items ?? 0} hafalan · {status.health.master?.ayat ?? 0} ayat
-                </strong>
-              </span>
-            </>
-          )}
-          {status.state === "error" && (
-            <>
-              <TriangleAlert size={20} className="text-rejected" aria-hidden="true" />
-              <span className="text-rejected">Server belum dapat dihubungi.</span>
-            </>
-          )}
-        </section>
       </main>
 
       <footer className="border-t border-border px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 text-center text-xs text-muted">

@@ -33,6 +33,9 @@ npm run db:migrate:local              # terapkan migrasi ke D1 lokal
 npm run preview                       # build SPA + wrangler dev di http://localhost:8787
 ```
 
+Login lokal: buka `/masuk`, masukkan `ADMIN_EMAIL`, lalu ambil kode OTP dari
+`http://localhost:8787/api/__dev/outbox` (email tidak benar-benar dikirim saat `DEV_OUTBOX=1`).
+
 Untuk HMR frontend: jalankan `npm run dev:api` (Worker di :8787) dan `npm run dev` (Vite, meneruskan `/api`).
 
 ## Tes

@@ -92,4 +92,18 @@ dashboard (nilai dashboard untuk vars akan ditimpa saat deploy).
 curl -s https://hafalanku.masaril.dev/api/health
 ```
 
+Migrasi D1 (`migrations/000N_*.sql`) diterapkan otomatis oleh perintah deploy Workers Builds
+(`wrangler d1 migrations apply DB --remote`) sebelum Worker baru aktif.
+
+### Uji login pertama (mulai Tahap 2)
+
+1. Pastikan langkah 3 (Email Sending) dan langkah 4 (secret) sudah selesai.
+2. Buka `https://hafalanku.masaril.dev/masuk`, masukkan email yang Anda isi di `ADMIN_EMAIL`, tekan **Kirim Kode**.
+3. Cek inbox (dan folder spam) untuk email dari `noreply@hafalanku.masaril.dev`, masukkan 6 digit kodenya.
+4. Akun admin dibuat otomatis; tombol **Admin** muncul di top bar → **Undangan** → **Buat Undangan**.
+
+Jika kode tidak datang: buka **Observability** dan cari log `OTP email gagal dikirim`. Penyebab umum: subdomain
+`hafalanku.masaril.dev` belum selesai diverifikasi di Email Sending. Jika halaman menampilkan
+"Terjadi kesalahan pada server", kemungkinan secret `OTP_PEPPER` belum diisi.
+
 Log Worker: **Workers & Pages → hafalanku → Observability** (logs aktif lewat `observability.enabled`).

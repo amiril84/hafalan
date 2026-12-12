@@ -8,6 +8,8 @@ declare global {
     interface Env {
       ADMIN_EMAIL?: string;
       OTP_PEPPER?: string;
+      /** Hanya pengembangan/E2E lokal: "1" = email disimpan di outbox memori, tidak dikirim. */
+      DEV_OUTBOX?: string;
       /** Hanya di tes (vitest): daftar migrasi D1 yang diterapkan sebelum tes. */
       TEST_MIGRATIONS?: D1Migration[];
     }
@@ -16,8 +18,22 @@ declare global {
 
 export type Bindings = Cloudflare.Env;
 
+export type Role = "admin" | "user";
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  followsMaster: boolean;
+}
+
 export type AppEnv = {
   Bindings: Bindings;
+  Variables: {
+    user: SessionUser | null;
+    sessionId: string | null;
+  };
 };
 
 // Agar `exports.default` (cloudflare:workers) bertipe sesuai modul utama.

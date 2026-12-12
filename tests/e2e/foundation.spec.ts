@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Tahap 1 — Fondasi", () => {
-  test("halaman awal bertema Tema A tampil dan terhubung ke API", async ({ page }) => {
+  test("halaman awal bertema Tema A tampil", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveTitle("Hafalan Ku");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Menghafal ayat-ayat pilihan Al-Qur'an");
@@ -11,13 +11,8 @@ test.describe("Tahap 1 — Fondasi", () => {
     await expect(arabic).toHaveAttribute("dir", "rtl");
     await expect(arabic).toContainText("يَسَّرْنَا");
 
-    // Health-check API: Master hasil seeding
-    const health = page.getByTestId("health");
-    await expect(health).toHaveAttribute("data-state", "ok");
-    await expect(health).toContainText("25 hafalan · 128 ayat");
-
     // Header memakai warna primary Tema A
-    const headerBg = await page.locator("header").evaluate((el) => getComputedStyle(el).backgroundColor);
+    const headerBg = await page.locator("header").first().evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(headerBg).toBe("rgb(15, 61, 46)");
 
     // Tidak ada scroll horizontal (§13.1)

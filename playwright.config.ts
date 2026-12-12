@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 8788;
+const ADMIN_EMAIL = "admin@example.com";
 
 // Uji end-to-end terhadap build produksi yang disajikan `wrangler dev`
 // (Worker + static assets + D1 lokal terpisah di .wrangler/e2e).
@@ -15,13 +16,20 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: "off",
     locale: "id-ID",
+    permissions: ["clipboard-read", "clipboard-write"],
   },
   projects: [
-    { name: "iphone", use: { ...devices["iPhone 15"], browserName: "chromium" } },
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+    // Login admin sekali lewat UI; sesi dipakai ulang (batas OTP per email/IP tetap dihormati).
+    { name: "setup", testMatch: /.*\.setup\.ts/, use: { ...devices["Desktop Chrome"] } },
+    { name: "iphone", use: { ...devices["iPhone 15"], browserName: "chromium" }, dependencies: ["setup"] },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } }, dependencies: ["setup"] },
   ],
   webServer: {
-    command: `npm run build && npx wrangler d1 migrations apply DB --local --persist-to .wrangler/e2e && npx wrangler dev --port ${PORT} --persist-to .wrangler/e2e`,
+    // DB E2E selalu dimulai bersih. DEV_OUTBOX=1 → email OTP ditampung di /api/__dev/outbox (hanya localhost).
+    command:
+      `rm -rf .wrangler/e2e && npm run build && npx wrangler d1 migrations apply DB --local --persist-to .wrangler/e2e && ` +
+      `npx wrangler dev --port ${PORT} --local-upstream localhost:${PORT} --persist-to .wrangler/e2e ` +
+      `--var DEV_OUTBOX:1 --var ADMIN_EMAIL:${ADMIN_EMAIL} --var OTP_PEPPER:e2e-pepper-not-secret`,
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
