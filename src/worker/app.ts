@@ -4,6 +4,7 @@ import { devOutboxEnabled, readOutbox } from "./lib/dev-outbox";
 import { checkOrigin, loadSession, requireAdmin } from "./middleware/auth";
 import { adminInvites } from "./routes/admin/invites";
 import { adminMaster } from "./routes/admin/master";
+import { audio } from "./routes/audio";
 import { auth } from "./routes/auth";
 import { hafalan } from "./routes/hafalan";
 import { health } from "./routes/health";
@@ -38,6 +39,7 @@ app.route("/hafalan", hafalan);
 app.route("/master", master);
 app.route("/progress", progress);
 app.route("/quran", quran);
+app.route("/audio", audio);
 
 const admin = new Hono<AppEnv>();
 admin.use("*", requireAdmin);

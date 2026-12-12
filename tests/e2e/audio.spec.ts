@@ -28,8 +28,9 @@ function silentWav(seconds = 0.25, rate = 8000): Buffer {
 async function stubAudio(ctx: BrowserContext) {
   const wav = silentWav();
   const hits: string[] = [];
-  await ctx.route("https://cdn.equran.id/**", (route) => {
-    hits.push(new URL(route.request().url()).pathname.split("/").pop()!);
+  // Proxy audio Worker (/api/audio/:qari/:surah/:ayat) diganti WAV pendek.
+  await ctx.route("**/api/audio/**", (route) => {
+    hits.push(new URL(route.request().url()).pathname.replace("/api/audio/", ""));
     return route.fulfill({ status: 200, contentType: "audio/wav", body: wav });
   });
   return hits;
@@ -79,17 +80,23 @@ test.describe("Tahap 5 — Audio", () => {
     await page.goto("/hafalan/2/200-202");
     await expect(page.getByTestId("ayat")).toHaveCount(3);
 
-    // Putar satu ayat → mini-player muncul; ubah pengulangan ke 3× (tersimpan di perangkat)
+    // Pengulangan bisa diatur sebelum memutar (default 1×), tersimpan di perangkat
+    const repeatBtn = page.getByTestId("repeat-toolbar");
+    await expect(repeatBtn).toContainText("1×");
+    await repeatBtn.click();
+    await repeatBtn.click();
+    await expect(repeatBtn).toContainText("3×");
+    expect(await page.evaluate(() => localStorage.getItem("hafalanku:repeat"))).toBe("3");
+
+    // Putar satu ayat → diulang 3× lalu berhenti; mini-player ikut menampilkan 3×
     await page.getByRole("button", { name: "Putar ayat 201" }).click();
     const mp = page.getByTestId("mini-player");
     await expect(mp).toBeVisible();
     await expect(page.getByTestId("player-info")).toHaveText("Al-Baqarah 201");
+    await expect(page.getByTestId("repeat")).toHaveText("3×");
     await expect(page.locator('[data-ayat="201"][data-testid="ayat"]')).toHaveAttribute("data-playing", "true");
     await expect(mp).toHaveAttribute("data-status", "finished");
-    await page.getByTestId("repeat").click();
-    await page.getByTestId("repeat").click();
-    await expect(page.getByTestId("repeat")).toHaveText("3×");
-    expect(await page.evaluate(() => localStorage.getItem("hafalanku:repeat"))).toBe("3");
+    await expect(mp).toContainText("ulangan 3/3");
 
     await recordPlayer(page);
     await page.getByRole("button", { name: "Putar Semua", exact: true }).click();
@@ -99,7 +106,7 @@ test.describe("Tahap 5 — Audio", () => {
     await expect(mp).toContainText("ulangan 3/3");
     expect(await playedSequence(page)).toEqual(["200:1", "200:2", "200:3", "201:1", "201:2", "201:3", "202:1", "202:2", "202:3"]);
     await expect(page.locator('[data-testid="ayat"][data-playing="true"]')).toHaveAttribute("data-ayat", "202");
-    expect(hits).toContain("002200.mp3");
+    expect(hits).toContain("sudais/2/200");
 
     // Media Session terisi (lock screen / Control Center)
     const meta = await page.evaluate(() => ({ title: navigator.mediaSession.metadata?.title, artist: navigator.mediaSession.metadata?.artist }));
@@ -112,11 +119,42 @@ test.describe("Tahap 5 — Audio", () => {
     await ctx.close();
   });
 
+  test("pilih qari asy-Syuraim dari menu akun: audio diambil dari qari itu dan tampil di player", async ({ browser }, info) => {
+    const { ctx, page } = await newUser(browser, info);
+    const hits = await stubAudio(ctx);
+    await addMaster(page, info, M(2));
+    await page.goto("/hafalan/2/200-202");
+    await page.getByRole("button", { name: "Akun" }).click();
+    const qari = page.getByRole("radiogroup", { name: "Qari" });
+    await expect(qari.getByRole("radio", { name: "as-Sudais" })).toHaveAttribute("aria-checked", "true");
+    await qari.getByRole("radio", { name: "asy-Syuraim" }).click();
+    await expect(qari.getByRole("radio", { name: "asy-Syuraim" })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Putar ayat 202" }).click();
+    const mp = page.getByTestId("mini-player");
+    await expect(mp).toContainText("asy-Syuraim");
+    await expect(mp).toHaveAttribute("data-status", "finished");
+    expect(hits).toContain("shuraim/2/202");
+    expect(hits.some((h) => h.startsWith("sudais/"))).toBe(false);
+    const artist = await page.evaluate(() => navigator.mediaSession.metadata?.artist);
+    expect(artist).toBe("Syaikh Sa'ud asy-Syuraim");
+    // Tersimpan di perangkat
+    await page.reload();
+    if (info.project.name === "iphone") {
+      await page.getByRole("button", { name: "Tampilan" }).click();
+      await expect(page.getByRole("dialog").getByRole("radio", { name: "asy-Syuraim" })).toHaveAttribute("aria-checked", "true");
+    } else {
+      await page.getByRole("button", { name: "Akun" }).click();
+      await expect(page.getByRole("radio", { name: "asy-Syuraim" })).toHaveAttribute("aria-checked", "true");
+    }
+    await ctx.close();
+  });
+
   test("audio tetap jalan saat pindah halaman; galat muat tidak membuat pemutar macet", async ({ browser }, info) => {
     const { ctx, page } = await newUser(browser, info);
     await stubAudio(ctx);
     // Ayat 201 gagal dimuat
-    await ctx.route("**/002201.mp3", (route) => route.abort("failed"));
+    await ctx.route("**/api/audio/*/2/201", (route) => route.abort("failed"));
     await addMaster(page, info, M(2));
     await page.goto("/hafalan/2/200-202");
     await page.evaluate(() => localStorage.setItem("hafalanku:repeat", "1"));

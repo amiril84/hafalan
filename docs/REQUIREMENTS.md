@@ -436,18 +436,21 @@ Catatan teknis:
 
 ## 6. Pemutar Audio
 
-- **Qari**: Syaikh Abdurrahman as-Sudais, kunci audio `"03"` dari API equran.id v2. Qari ini tetap dan tidak bisa diganti.
+- **Qari** (K14): dua pilihan, disimpan di perangkat, default as-Sudais. Dipilih di menu akun, atau di panel "Tampilan" di ponsel.
+  - Syaikh Abdurrahman as-Sudais: CDN equran.id, sama dengan field `audio["03"]`.
+  - Syaikh Sa'ud asy-Syuraim: everyayah.com, `Saood_ash-Shuraym_128kbps`.
 - **Mini-player menempel** di bagian bawah layar (di atas *safe area* iPhone). Muncul begitu audio diputar. Isinya:
   - Info yang sedang diputar, misal "Al-Baqarah 185 · ulangan 2/3".
   - Tombol ⏮ ayat sebelumnya, ⏯ putar/jeda, ⏭ ayat berikutnya, ⏹ berhenti.
-  - **Pengulangan: 1× / 2× / 3×**. Ini pengaturan global yang disimpan di perangkat, default 1×.
+  - **Pengulangan: 1× / 2× / 3×**. Ini pengaturan global yang disimpan di perangkat, default 1×. Tombolnya juga ada di toolbar Detail Hafalan, di sebelah **Putar Semua**, sehingga bisa diatur sebelum memutar.
 - **Putar per ayat**: ayat tersebut diputar sebanyak N kali, lalu berhenti.
-- **Putar Semua**: ayat diputar dari awal sampai akhir rentang. **Setiap ayat diulang N kali** sebelum lanjut ke ayat berikutnya, lalu berhenti di akhir rentang.
+- **Putar Semua**: ayat diputar dari awal sampai akhir rentang. **Setiap ayat diulang N kali** sebelum lanjut ke ayat berikutnya, lalu berhenti di akhir rentang. Perpindahan antar-ayat dan antar-ulangan mulus, dengan jeda hening pendek ±0,35 detik.
 - **Highlight** ayat yang sedang diputar dan auto-scroll ke ayat tersebut. Auto-scroll berhenti sementara jika user sedang menggulir manual.
 - **Media Session API**: judul, qari, dan artwork tampil di lock screen dan Control Center iPhone, lengkap dengan tombol next/prev. Audio tetap berjalan saat layar dikunci.
 - **Implementasi**:
   - Satu elemen `<audio>` dipakai ulang, karena iOS mewajibkan pemutaran pertama dipicu oleh interaksi pengguna.
-  - Ayat berikutnya di-*preload*.
+  - Audio diambil lewat proxy Worker `/api/audio/:qari/:surah/:ayat`. Proxy ini memakai cache edge, mendukung Range untuk Safari, dan wajib login.
+  - Ayat saat ini dan beberapa ayat berikutnya diunduh lebih dulu ke memori (Blob). Jeda antar-ayat diputar sebagai file hening di elemen yang sama, sehingga tetap berlanjut saat layar terkunci.
   - Jika audio gagal dimuat, muncul pesan "Audio gagal dimuat, coba lagi" dan pemutar tidak macet.
 - Pindah halaman di dalam aplikasi **tidak menghentikan** audio, karena aplikasinya berupa SPA.
 
@@ -519,7 +522,7 @@ Data tafsir dari `spa5k/tafsir_api` diambil per ayat via `raw.githubusercontent.
 - Worker berperan sebagai *proxy* data Qur'an dan tafsir di `/api/quran/*`.
 - Respons disimpan dengan **Cache API** (TTL 30 hari) dan header `Cache-Control` untuk browser, karena teks Qur'an dan tafsir tidak berubah.
 - Daftar 114 surat (nama Latin, nama Arab, arti, jumlah ayat, tempat turun) **dibundel statis** di aplikasi. Ini dipakai untuk pemilih surat, validasi rentang, dan tampilan card tanpa memanggil API.
-- File audio diputar langsung dari CDN equran (URL dari field `audio["03"]`), tanpa *proxy*.
+- File audio diproksikan Worker di `/api/audio/*` dan disimpan di Cache API selama 1 tahun, karena file per ayat tidak berubah. Proxy ini diperlukan agar audio bisa diunduh lebih dulu (CDN equran tidak mengirim header CORS) dan agar perpindahan antar-ayat mulus (§6).
 
 ---
 
@@ -860,12 +863,12 @@ Cloudflare Worker "hafalanku"
   ├─ D1             → hafalanku-db
   ├─ Email Service  → OTP & notifikasi permintaan
   ├─ Rate Limiting  → OTP, undangan, permintaan
-  ├─ Cache API      → proxy equran.id & tafsir
+  ├─ Cache API      → proxy equran.id, tafsir & audio
   └─ Cron Trigger   → bersih-bersih harian
         │
         ├──► equran.id API v2 (teks, terjemahan, tafsir Kemenag)
         ├──► dataset tafsir terbuka (Al-Mukhtashar, As-Sa'di)
-        └──  Browser memutar audio langsung dari CDN equran
+        └──► audio per ayat: CDN equran (as-Sudais) & everyayah.com (asy-Syuraim), lewat /api/audio
 ```
 
 | Komponen | Pilihan |
@@ -974,6 +977,7 @@ hafalan/
 | K11 | Notifikasi email | Admin: setiap permintaan baru. User: saat disetujui atau ditolak. |
 | K12 | Login pertama | Halaman Sambutan: "Ikuti Master Hafalan" atau "Susun hafalan sendiri" |
 | K13 | Mode tambah hafalan | Satu ayat / Rentang / Satu surat |
+| K14 | Qari | as-Sudais (default) dan asy-Syuraim; dipilih per perangkat |
 
 ---
 
@@ -984,7 +988,7 @@ Fitur berikut tidak termasuk versi 1:
 - Mengedit rentang hafalan yang sudah ada. Caranya: hapus lalu tambah ulang.
 - Admin mengubah rentang permintaan sebelum menyetujuinya.
 - Admin memiliki daftar pribadi terpisah dari Master.
-- Memilih qari selain as-Sudais.
+- Qari selain as-Sudais dan asy-Syuraim.
 - Unduh audio untuk offline.
 - Notifikasi pengingat murajaah, statistik streak, dan leaderboard.
 - Push notification (selain email).

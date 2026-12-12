@@ -1,7 +1,9 @@
 import { Loader2, Pause, Play, RotateCcw, SkipBack, SkipForward, Square } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
-import { currentAyat, player, QARI, REPEATS, usePlayer, type Repeat } from "../lib/player";
+import { QARIS } from "../../shared/qari";
+import { currentAyat, player, usePlayer } from "../lib/player";
+import { RepeatCycle } from "./AudioControls";
 import { cx } from "./ui";
 
 /** Mini-player menempel di bawah (§6). Muncul begitu audio diputar; tetap ada saat pindah halaman. */
@@ -28,7 +30,7 @@ export function MiniPlayer() {
     s.mode === "all" && `ayat ${s.index + 1}/${s.queue.tracks.length}`,
     s.finished && "selesai",
   ].filter(Boolean);
-  const sub = error ? "Audio gagal dimuat, coba lagi" : parts.length ? parts.join(" · ") : QARI;
+  const sub = error ? "Audio gagal dimuat, coba lagi" : [...parts, QARIS[s.qari].short].join(" · ");
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] sm:px-4 sm:pb-[calc(env(safe-area-inset-bottom)+1rem)]">
@@ -50,7 +52,7 @@ export function MiniPlayer() {
               {sub}
             </p>
           </div>
-          <RepeatButton value={s.repeat} />
+          <RepeatCycle tone="dark" className="mr-0.5" />
           <IconButton label="Ayat sebelumnya" onClick={player.prev} disabled={s.index === 0} className="max-sm:size-9 max-[359px]:hidden">
             <SkipBack size={18} fill="currentColor" aria-hidden="true" />
           </IconButton>
@@ -92,26 +94,6 @@ function IconButton({ label, onClick, disabled, className, children }: { label: 
       className={cx("inline-flex size-10 flex-none items-center justify-center rounded-full transition hover:bg-white/10 disabled:opacity-35 disabled:hover:bg-transparent", className)}
     >
       {children}
-    </button>
-  );
-}
-
-/** Pengulangan 1×/2×/3× (global, disimpan di perangkat). Ketuk untuk berganti. */
-function RepeatButton({ value }: { value: Repeat }) {
-  const next = REPEATS[(REPEATS.indexOf(value) + 1) % REPEATS.length];
-  return (
-    <button
-      type="button"
-      onClick={() => player.setRepeat(next)}
-      aria-label={`Pengulangan ${value}×. Ketuk untuk ${next}×`}
-      title="Pengulangan per ayat"
-      data-testid="repeat"
-      className={cx(
-        "mr-0.5 inline-flex h-8 min-w-10 flex-none items-center justify-center rounded-full border px-2 text-[13px] font-extrabold tabular-nums transition",
-        value > 1 ? "border-accent-soft bg-accent-soft/15 text-accent-soft" : "border-white/25 text-primary-ink/85 hover:bg-white/10",
-      )}
-    >
-      {value}×
     </button>
   );
 }

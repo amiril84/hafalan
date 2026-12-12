@@ -4,6 +4,7 @@ import { Link, useLocation, useParams } from "react-router";
 import { formatHafalan, formatRangeLabel, parseRangeSlug, rangeSlug, type AyatRange } from "../../shared/hafalan";
 import { getSurah } from "../../shared/surahs";
 import { hafalanStatus, type Ayat, type HafalanDetailResponse, type SurahText } from "../../shared/types";
+import { QariPicker, RepeatCycle } from "../components/AudioControls";
 import { Dialog } from "../components/Dialog";
 import { hafalanPath, ProgressBar, StatusChip } from "../components/Hafalan";
 import { useToast } from "../components/Toast";
@@ -91,7 +92,7 @@ function DetailView({
             surah: item.surah,
             surahName: surah.name,
             path: hafalanPath(item),
-            tracks: text.ayat.filter((a) => a.audio).map((a) => ({ n: a.n, url: a.audio })),
+            tracks: text.ayat.map((a) => ({ n: a.n })),
           }
         : null,
     [text, item, surah.name],
@@ -135,7 +136,9 @@ function DetailView({
       if (!wasOn) setPopped(n);
       setPending((p) => new Set(p).add(n));
       try {
-        await api(`/progress/${item.surah}/${n}`, { method: wasOn ? "DELETE" : "PUT" });
+        await api(`/progress/${item.surah}/${n}`, {
+          method: wasOn ? "DELETE" : "PUT",
+        });
       } catch (err) {
         apply(wasOn);
         toast(err instanceof ApiError ? err.message : "Gagal menyimpan progres.", "error");
@@ -189,7 +192,20 @@ function DetailView({
         </div>
       </section>
 
-      <Toolbar prefs={prefs} setPrefs={setPrefs} murajaah={murajaah} setMurajaah={(on) => { setMurajaah(on); setRevealed(new Set()); }} onRevealAll={() => setRevealed(new Set(Array.from({ length: item.ayatCount }, (_, i) => item.ayatStart + i)))} openSheet={() => setSheet(true)} playAll={queue ? playAll : null} allRunning={allRunning} active={active} />
+      <Toolbar
+        prefs={prefs}
+        setPrefs={setPrefs}
+        murajaah={murajaah}
+        setMurajaah={(on) => {
+          setMurajaah(on);
+          setRevealed(new Set());
+        }}
+        onRevealAll={() => setRevealed(new Set(Array.from({ length: item.ayatCount }, (_, i) => item.ayatStart + i)))}
+        openSheet={() => setSheet(true)}
+        playAll={queue ? playAll : null}
+        allRunning={allRunning}
+        active={active}
+      />
 
       <main className="mx-auto max-w-4xl px-4 sm:px-6">
         {textError && !text && (
@@ -229,7 +245,11 @@ function DetailView({
 
         <nav aria-label="Hafalan lain" className="mt-8 grid grid-cols-2 gap-3">
           {detail.prev ? (
-            <Link to={hafalanPath(detail.prev)} className="flex min-h-16 flex-col justify-center rounded-2xl border border-border bg-surface px-4 py-3 hover:bg-bg" rel="prev">
+            <Link
+              to={hafalanPath(detail.prev)}
+              className="flex min-h-16 flex-col justify-center rounded-2xl border border-border bg-surface px-4 py-3 hover:bg-bg"
+              rel="prev"
+            >
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
                 <ChevronLeft size={14} aria-hidden="true" />
                 Hafalan sebelumnya
@@ -240,7 +260,11 @@ function DetailView({
             <span />
           )}
           {detail.next && (
-            <Link to={hafalanPath(detail.next)} className="flex min-h-16 flex-col items-end justify-center rounded-2xl border border-border bg-surface px-4 py-3 text-right hover:bg-bg" rel="next">
+            <Link
+              to={hafalanPath(detail.next)}
+              className="flex min-h-16 flex-col items-end justify-center rounded-2xl border border-border bg-surface px-4 py-3 text-right hover:bg-bg"
+              rel="next"
+            >
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
                 Hafalan berikutnya
                 <ChevronRight size={14} aria-hidden="true" />
@@ -255,7 +279,17 @@ function DetailView({
       </main>
 
       <Dialog open={sheet} onClose={() => setSheet(false)} title="Tampilan">
-        <ViewControls prefs={prefs} setPrefs={setPrefs} murajaah={murajaah} setMurajaah={(on) => { setMurajaah(on); setRevealed(new Set()); }} stacked />
+        <ViewControls
+          prefs={prefs}
+          setPrefs={setPrefs}
+          murajaah={murajaah}
+          setMurajaah={(on) => {
+            setMurajaah(on);
+            setRevealed(new Set());
+          }}
+          stacked
+        />
+        <QariPicker className="mt-5" />
       </Dialog>
     </div>
   );
@@ -271,7 +305,9 @@ function Toggle({ on, onClick, icon, children }: { on: boolean; onClick: () => v
       onClick={onClick}
       className={cx(
         "inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition",
-        on ? "border-primary bg-primary text-primary-ink dark:border-accent dark:bg-accent dark:text-[#0F3D2E]" : "border-border bg-surface text-muted hover:text-ink",
+        on
+          ? "border-primary bg-primary text-primary-ink dark:border-accent dark:bg-accent dark:text-[#0F3D2E]"
+          : "border-border bg-surface text-muted hover:text-ink",
       )}
     >
       {icon}
@@ -325,7 +361,11 @@ function ViewControls({
       <Toggle on={prefs.latin} onClick={() => setPrefs({ latin: !prefs.latin })} icon={<Type size={16} aria-hidden="true" />}>
         Latin
       </Toggle>
-      <Toggle on={murajaah} onClick={() => setMurajaah(!murajaah)} icon={murajaah ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}>
+      <Toggle
+        on={murajaah}
+        onClick={() => setMurajaah(!murajaah)}
+        icon={murajaah ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+      >
         Mode Murajaah
       </Toggle>
       <SizePicker prefs={prefs} setPrefs={setPrefs} />
@@ -347,7 +387,7 @@ function Toolbar(props: {
   const pauseAll = props.allRunning && props.active;
   return (
     <div className="sticky top-16 z-20 border-b border-border bg-bg/95 backdrop-blur supports-[backdrop-filter]:bg-bg/80">
-      <div className="mx-auto flex max-w-4xl items-center gap-2 px-4 py-2.5 sm:px-6">
+      <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2 px-4 py-2.5 sm:px-6">
         <div className="max-sm:hidden">
           <ViewControls {...props} />
         </div>
@@ -359,16 +399,19 @@ function Toolbar(props: {
             Tampilkan semua
           </Button>
         )}
-        <Button
-          size="sm"
-          className="ml-auto flex-none"
-          disabled={!props.playAll}
-          onClick={() => props.playAll?.()}
-          aria-label={pauseAll ? "Jeda Putar Semua" : props.allRunning ? "Lanjutkan Putar Semua" : "Putar Semua"}
-          icon={pauseAll ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" />}
-        >
-          {pauseAll ? "Jeda" : props.allRunning ? "Lanjutkan" : "Putar Semua"}
-        </Button>
+        <div className="ml-auto flex items-center gap-2">
+          <RepeatCycle />
+          <Button
+            size="sm"
+            className="flex-none"
+            disabled={!props.playAll}
+            onClick={() => props.playAll?.()}
+            aria-label={pauseAll ? "Jeda Putar Semua" : props.allRunning ? "Lanjutkan Putar Semua" : "Putar Semua"}
+            icon={pauseAll ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" />}
+          >
+            {pauseAll ? "Jeda" : props.allRunning ? "Lanjutkan" : "Putar Semua"}
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -466,7 +509,12 @@ function AyatList(props: {
                     aria-label={hidden ? `Tampilkan ayat ${a.n}` : `Sembunyikan ayat ${a.n}`}
                     className="min-w-0 flex-1 cursor-pointer rounded-xl text-right"
                   >
-                    <span lang="ar" dir="rtl" className={cx("arabic block transition-[filter] duration-200", hidden && "murajaah-hidden")} style={{ fontSize: px }}>
+                    <span
+                      lang="ar"
+                      dir="rtl"
+                      className={cx("arabic block transition-[filter] duration-200", hidden && "murajaah-hidden")}
+                      style={{ fontSize: px }}
+                    >
                       {a.arab}
                     </span>
                   </button>
@@ -515,7 +563,13 @@ function AyatList(props: {
                     done ? "border-done bg-done-bg text-done" : "border-border bg-surface text-muted hover:text-ink",
                   )}
                 >
-                  <span className={cx("flex size-5 items-center justify-center rounded-full border-2", done ? "border-done bg-done text-white dark:text-[#0F261C]" : "border-current", done && props.popped === a.n && "pop")}>
+                  <span
+                    className={cx(
+                      "flex size-5 items-center justify-center rounded-full border-2",
+                      done ? "border-done bg-done text-white dark:text-[#0F261C]" : "border-current",
+                      done && props.popped === a.n && "pop",
+                    )}
+                  >
                     {done && <Check size={12} strokeWidth={3.5} aria-hidden="true" />}
                   </span>
                   {done ? "Sudah hafal" : "Tandai hafal"}

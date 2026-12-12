@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { getThemePref, setThemePref, type ThemePref } from "../lib/theme";
 import { cx } from "./ui";
+import { QariPicker } from "./AudioControls";
 
 const THEMES: Array<{ value: ThemePref; label: string; icon: typeof Sun }> = [
   { value: "light", label: "Terang", icon: Sun },
@@ -93,6 +94,7 @@ export function AccountMenu() {
               ))}
             </div>
           </div>
+          <QariPicker className="border-b border-border px-4 py-3" />
           <button
             type="button"
             onClick={async () => {
