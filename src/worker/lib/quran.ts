@@ -3,7 +3,8 @@ import type { Ayat, SurahText } from "../../shared/types";
 
 const EQURAN = "https://equran.id/api/v2";
 /** Versi format cache: naikkan jika bentuk data yang disimpan berubah. */
-const CACHE_VERSION = "v1";
+// v2: memaksa surat yang ter-cache sebelum salinan D1 ada ikut disimpan ke quran_surah.
+const CACHE_VERSION = "v2";
 export const QURAN_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 hari (§9.3)
 
 interface EquranAyat {

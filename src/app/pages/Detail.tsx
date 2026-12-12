@@ -1,6 +1,6 @@
-import { BookOpen, Check, ChevronLeft, ChevronRight, Eye, EyeOff, Languages, SlidersHorizontal, Type } from "lucide-react";
+import { BookOpen, Check, ChevronLeft, ChevronRight, Eye, EyeOff, Languages, Pause, Play, SlidersHorizontal, Type } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { formatHafalan, formatRangeLabel, parseRangeSlug, rangeSlug, type AyatRange } from "../../shared/hafalan";
 import { getSurah } from "../../shared/surahs";
 import { hafalanStatus, type Ayat, type HafalanDetailResponse, type SurahText } from "../../shared/types";
@@ -9,6 +9,7 @@ import { hafalanPath, ProgressBar, StatusChip } from "../components/Hafalan";
 import { useToast } from "../components/Toast";
 import { Alert, Button, cx, Spinner } from "../components/ui";
 import { api, ApiError } from "../lib/api";
+import { currentAyat, player, usePlayer, type Queue } from "../lib/player";
 import { ARABIC_PX, ARABIC_SIZES, useViewPrefs, type ViewPrefs } from "../lib/prefs";
 import { useApi } from "../lib/useApi";
 
@@ -79,6 +80,42 @@ function DetailView({
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
   const [sheet, setSheet] = useState(false);
   const toast = useToast();
+  const location = useLocation();
+
+  // Antrian audio = ayat-ayat hafalan ini (§6).
+  const queue = useMemo<Queue | null>(
+    () =>
+      text
+        ? {
+            key: `${item.surah}/${rangeSlug(item)}`,
+            surah: item.surah,
+            surahName: surah.name,
+            path: hafalanPath(item),
+            tracks: text.ayat.filter((a) => a.audio).map((a) => ({ n: a.n, url: a.audio })),
+          }
+        : null,
+    [text, item, surah.name],
+  );
+  const ps = usePlayer();
+  const onThis = !!queue && ps.queue?.key === queue.key;
+  const playingN = onThis ? currentAyat(ps) : null;
+  const active = onThis && !ps.finished && (ps.status === "playing" || ps.status === "loading");
+  const allRunning = onThis && ps.mode === "all" && !ps.finished;
+  const hashN = Number(/^#ayat-(\d+)$/.exec(location.hash)?.[1]) || null;
+
+  const playAyat = useCallback(
+    (n: number) => {
+      if (!queue) return;
+      if (onThis && playingN === n && !ps.finished && ps.status !== "error") player.toggle();
+      else player.playAyat(queue, n);
+    },
+    [queue, onThis, playingN, ps.finished, ps.status],
+  );
+  const playAll = useCallback(() => {
+    if (!queue) return;
+    if (allRunning && ps.status !== "error") player.toggle();
+    else player.playAll(queue);
+  }, [queue, allRunning, ps.status]);
 
   const count = memorized.size;
   const status = hafalanStatus(count, item.ayatCount);
@@ -152,7 +189,7 @@ function DetailView({
         </div>
       </section>
 
-      <Toolbar prefs={prefs} setPrefs={setPrefs} murajaah={murajaah} setMurajaah={(on) => { setMurajaah(on); setRevealed(new Set()); }} onRevealAll={() => setRevealed(new Set(Array.from({ length: item.ayatCount }, (_, i) => item.ayatStart + i)))} openSheet={() => setSheet(true)} />
+      <Toolbar prefs={prefs} setPrefs={setPrefs} murajaah={murajaah} setMurajaah={(on) => { setMurajaah(on); setRevealed(new Set()); }} onRevealAll={() => setRevealed(new Set(Array.from({ length: item.ayatCount }, (_, i) => item.ayatStart + i)))} openSheet={() => setSheet(true)} playAll={queue ? playAll : null} allRunning={allRunning} active={active} />
 
       <main className="mx-auto max-w-4xl px-4 sm:px-6">
         {textError && !text && (
@@ -183,6 +220,10 @@ function DetailView({
               })
             }
             onToggle={toggle}
+            playingN={playingN}
+            active={active}
+            onPlay={playAyat}
+            focusN={hashN}
           />
         )}
 
@@ -299,7 +340,11 @@ function Toolbar(props: {
   setMurajaah: (on: boolean) => void;
   onRevealAll: () => void;
   openSheet: () => void;
+  playAll: (() => void) | null;
+  allRunning: boolean;
+  active: boolean;
 }) {
+  const pauseAll = props.allRunning && props.active;
   return (
     <div className="sticky top-16 z-20 border-b border-border bg-bg/95 backdrop-blur supports-[backdrop-filter]:bg-bg/80">
       <div className="mx-auto flex max-w-4xl items-center gap-2 px-4 py-2.5 sm:px-6">
@@ -314,6 +359,16 @@ function Toolbar(props: {
             Tampilkan semua
           </Button>
         )}
+        <Button
+          size="sm"
+          className="ml-auto flex-none"
+          disabled={!props.playAll}
+          onClick={() => props.playAll?.()}
+          aria-label={pauseAll ? "Jeda Putar Semua" : props.allRunning ? "Lanjutkan Putar Semua" : "Putar Semua"}
+          icon={pauseAll ? <Pause size={16} fill="currentColor" aria-hidden="true" /> : <Play size={16} fill="currentColor" aria-hidden="true" />}
+        >
+          {pauseAll ? "Jeda" : props.allRunning ? "Lanjutkan" : "Putar Semua"}
+        </Button>
       </div>
     </div>
   );
@@ -346,9 +401,29 @@ function AyatList(props: {
   revealed: Set<number>;
   onReveal: (n: number) => void;
   onToggle: (n: number) => void;
+  playingN: number | null;
+  active: boolean;
+  onPlay: (n: number) => void;
+  focusN: number | null;
 }) {
   // Render bertahap untuk hafalan panjang (§4.4 butir 7).
   const [limit, setLimit] = useState(CHUNK);
+  // Pastikan ayat yang diputar / dituju (#ayat-N) sudah dirender.
+  const want = props.playingN ?? props.focusN;
+  const wantIdx = want ? props.ayat.findIndex((a) => a.n === want) : -1;
+  if (wantIdx >= limit) setLimit(wantIdx + CHUNK);
+
+  useAutoScroll(props.playingN, wantIdx >= 0 && wantIdx < limit);
+  // Sekali saat dibuka dari tautan mini-player (#ayat-N).
+  const focused = useRef(false);
+  useEffect(() => {
+    if (focused.current || !props.focusN || props.playingN) return;
+    const el = document.getElementById(`ayat-${props.focusN}`);
+    if (el) {
+      focused.current = true;
+      el.scrollIntoView({ block: "start" });
+    }
+  }, [props.focusN, props.playingN, limit]);
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (limit >= props.ayat.length) return;
@@ -368,8 +443,19 @@ function AyatList(props: {
         {visible.map((a) => {
           const done = props.memorized.has(a.n);
           const hidden = props.murajaah && !props.revealed.has(a.n);
+          const isCurrent = props.playingN === a.n;
+          const isPlaying = isCurrent && props.active;
           return (
-            <li key={a.n} id={`ayat-${a.n}`} className="ayat-row flex flex-col gap-3 py-5" data-testid="ayat" data-ayat={a.n} data-memorized={done}>
+            <li
+              key={a.n}
+              id={`ayat-${a.n}`}
+              className="ayat-row -mx-4 flex scroll-mt-36 flex-col gap-3 px-4 py-5 transition-colors sm:-mx-6 sm:px-6"
+              data-testid="ayat"
+              data-ayat={a.n}
+              data-memorized={done}
+              data-playing={isCurrent}
+              aria-current={isCurrent ? "true" : undefined}
+            >
               <div className="flex items-start gap-3">
                 <Medallion n={a.n} />
                 {props.murajaah ? (
@@ -398,6 +484,18 @@ function AyatList(props: {
                 </p>
               )}
               <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => props.onPlay(a.n)}
+                  aria-label={isPlaying ? `Jeda ayat ${a.n}` : `Putar ayat ${a.n}`}
+                  className={cx(
+                    "mr-auto inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition",
+                    isCurrent ? "border-accent bg-accent/15 text-ink" : "border-border bg-surface text-ink hover:bg-bg",
+                  )}
+                >
+                  {isPlaying ? <Pause size={15} fill="currentColor" aria-hidden="true" /> : <Play size={15} fill="currentColor" aria-hidden="true" />}
+                  {isPlaying ? "Jeda" : "Putar"}
+                </button>
                 <Link
                   to={`${props.path}/tafsir/${a.n}`}
                   className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-bg"
@@ -434,4 +532,40 @@ function AyatList(props: {
       )}
     </>
   );
+}
+
+/* ───────────────────────── Auto-scroll (§6) ───────────────────────── */
+
+const MANUAL_PAUSE_MS = 5000;
+let lastManualScroll = 0;
+if (typeof window !== "undefined") {
+  const mark = () => {
+    lastManualScroll = Date.now();
+  };
+  for (const ev of ["wheel", "touchmove"]) window.addEventListener(ev, mark, { passive: true });
+  window.addEventListener("keydown", (e) => {
+    if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key)) mark();
+  });
+}
+
+/** Gulir ke ayat yang sedang diputar, kecuali user baru saja menggulir sendiri. */
+function useAutoScroll(n: number | null, rendered: boolean) {
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    if (n === null) {
+      last.current = null;
+      return;
+    }
+    if (!rendered || last.current === n) return;
+    last.current = n;
+    if (Date.now() - lastManualScroll < MANUAL_PAUSE_MS) return;
+    const el = document.getElementById(`ayat-${n}`);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const fullyVisible = r.top >= 130 && r.bottom <= window.innerHeight - 100;
+    if (fullyVisible) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // "start" (dengan scroll-margin di bawah header & toolbar): awal ayat panjang tetap terlihat.
+    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }, [n, rendered]);
 }

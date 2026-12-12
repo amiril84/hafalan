@@ -275,7 +275,7 @@ function Beranda({
       <button
         type="button"
         onClick={add}
-        className="fixed bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] right-5 z-30 flex h-14 items-center gap-2 rounded-full bg-primary pl-5 pr-6 font-bold text-primary-ink shadow-lg shadow-primary/30 sm:hidden dark:bg-accent dark:text-[#0F3D2E]"
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+1.25rem+var(--player-space))] right-5 z-30 flex h-14 items-center gap-2 rounded-full bg-primary pl-5 pr-6 font-bold text-primary-ink shadow-lg shadow-primary/30 sm:hidden dark:bg-accent dark:text-[#0F3D2E]"
       >
         <Plus size={20} aria-hidden="true" />
         Tambah hafalan

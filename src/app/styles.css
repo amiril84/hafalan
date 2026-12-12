@@ -104,6 +104,11 @@
   html {
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    /* Ruang ekstra di bawah selama mini-player tampil (FAB, toast, akhir halaman). */
+    --player-space: 0px;
+  }
+  html.has-player {
+    --player-space: 4.75rem;
   }
   body {
     @apply bg-bg text-ink font-sans antialiased;
@@ -141,6 +146,11 @@
   }
   .pop {
     animation: pop 220ms ease-out;
+  }
+  /* Ayat yang sedang diputar (§4.4 butir 6). */
+  .ayat-row[data-playing="true"] {
+    background: color-mix(in oklab, var(--accent) 12%, transparent);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 }
 
