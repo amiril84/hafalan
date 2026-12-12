@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+/* ── Font ─────────────────────────────────────────────────────────────── */
+/* LPMQ Isep Misbah — font mushaf standar Lajnah Pentashihan Mushaf Al-Qur'an
+   Kemenag RI (cocok dengan teks equran.id), di-self-host (§13.4). */
+@font-face {
+  font-family: "LPMQ Isep Misbah";
+  src: url("/fonts/lpmq-isep-misbah.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+25CC;
+}
+
+/* Mode gelap: kelas .dark di <html> (diatur oleh preferensi tema / sistem). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Token Tema A "Hijau Emas Klasik" (§13.3) ────────────────────────── */
+:root {
+  --primary: #0f3d2e;
+  --primary-ink: #f7f3e8;
+  --accent: #c9a227;
+  --accent-soft: #f2d27a;
+  --bg: #f6f1e4;
+  --surface: #fffdf7;
+  --border: #e7dec7;
+  --ink: #1f2a24;
+  --muted: #56625b;
+  --track: #e9e1cb;
+  --header-muted: #c9d6ce;
+
+  --done: #1b6b44;
+  --done-bg: #e1f0e6;
+  --progress: #86600a;
+  --progress-bg: #fbedc4;
+  --todo: #5b6470;
+  --todo-bg: #eceef0;
+  --pending: #5b6470;
+  --pending-border: #c9c2ae;
+  --rejected: #9b2c2c;
+  --rejected-bg: #fbe4e4;
+
+  color-scheme: light;
+}
+
+/* Turunan gelap Tema A: latar hijau sangat gelap, card hijau gelap, aksen emas. */
+.dark {
+  --primary: #0a2a1f;
+  --primary-ink: #f2ecdc;
+  --accent: #d4ae3a;
+  --accent-soft: #f2d27a;
+  --bg: #07170f;
+  --surface: #0f261c;
+  --border: #22402f;
+  --ink: #ede6d3;
+  --muted: #a7b4ab;
+  --track: #22402f;
+  --header-muted: #a9bdb1;
+
+  --done: #7fd3a3;
+  --done-bg: #143826;
+  --progress: #f0c75e;
+  --progress-bg: #3a2f0f;
+  --todo: #b7c0ca;
+  --todo-bg: #1f2c33;
+  --pending: #b7c0ca;
+  --pending-border: #4a5a4f;
+  --rejected: #f3a3a3;
+  --rejected-bg: #3d1a1a;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-track: var(--track);
+  --color-header-muted: var(--header-muted);
+  --color-done: var(--done);
+  --color-done-bg: var(--done-bg);
+  --color-progress: var(--progress);
+  --color-progress-bg: var(--progress-bg);
+  --color-todo: var(--todo);
+  --color-todo-bg: var(--todo-bg);
+  --color-pending: var(--pending);
+  --color-pending-border: var(--pending-border);
+  --color-rejected: var(--rejected);
+  --color-rejected-bg: var(--rejected-bg);
+}
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: "LPMQ Isep Misbah", "Amiri Quran", "Amiri", serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    min-height: 100dvh;
+  }
+  /* Mencegah zoom otomatis iOS saat input disentuh (§13.1). */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Blok teks Arab (§13.4): rata kanan, harakat tidak bertumpuk. */
+  .arabic {
+    font-family: var(--font-arabic);
+    line-height: 2.2;
+    text-align: right;
+    font-feature-settings: "calt", "liga";
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

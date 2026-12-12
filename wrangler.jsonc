@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "hafalanku",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "upload_source_maps": true,
+
+  // React SPA (hasil `vite build`) disajikan sebagai static assets.
+  // Hanya /api/* yang lewat Worker; route lain jatuh ke index.html (SPA).
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "hafalanku-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Rahasia (ADMIN_EMAIL, OTP_PEPPER) TIDAK ditulis di sini — isi di dashboard
+  // Cloudflare (Worker → Settings → Variables and Secrets) atau `wrangler secret put`.
+  "vars": {
+    "APP_URL": "https://hafalanku.masaril.dev",
+    "EMAIL_FROM": "Hafalan Ku <noreply@hafalanku.masaril.dev>"
+  },
+
+  // Bersih-bersih OTP & sesi kedaluwarsa setiap hari 02:17 WIB (19:17 UTC).
+  "triggers": { "crons": ["17 19 * * *"] },
+
+  "routes": [{ "pattern": "hafalanku.masaril.dev", "custom_domain": true }]
+}
