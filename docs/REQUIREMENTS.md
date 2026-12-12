@@ -451,7 +451,8 @@ Catatan teknis:
 - **Implementasi**:
   - Satu elemen `<audio>` dipakai ulang, karena iOS mewajibkan pemutaran pertama dipicu oleh interaksi pengguna.
   - Audio diambil lewat proxy Worker `/api/audio/:qari/:surah/:ayat`. Proxy ini memakai cache edge, mendukung Range untuk Safari, dan wajib login.
-  - Penggabungan Putar Semua dilakukan di browser: file MP3 per ayat diunduh lewat proxy, frame MP3-nya disambung langsung tanpa encode ulang (setara `ffmpeg -f concat -c copy`), dan disisipi frame hening. Hasilnya satu Blob `audio/mpeg`. Hafalan yang sangat panjang dipecah per ±16 MB (bagian pertama ±4 MB agar cepat mulai). Sorotan ayat mengikuti posisi waktu di file gabungan.
+  - Penggabungan Putar Semua dilakukan di browser: file MP3 per ayat diunduh lewat proxy, frame MP3-nya disambung langsung tanpa encode ulang (setara `ffmpeg -f concat -c copy`), dan disisipi frame hening. Hasilnya satu Blob `audio/mpeg`.
+  - File per ayat di CDN adalah potongan dari rekaman satu surat, sehingga frame pertamanya merujuk *bit reservoir* frame sebelumnya yang tidak ikut terunduh. Bila disambung apa adanya, keluar bunyi "cetek" keras. Frame seperti itu dinetralkan menjadi hening, lalu awal (±30 ms) dan akhir (±120 ms) tiap ayat diberi *fade* lewat `global_gain` agar gema tidak terputus mendadak. Tetap tanpa encode ulang. Hafalan yang sangat panjang dipecah per ±16 MB (bagian pertama ±4 MB agar cepat mulai). Sorotan ayat mengikuti posisi waktu di file gabungan.
   - Mengapa bukan ffmpeg di server: Workers tidak bisa menjalankan ffmpeg dan ffmpeg.wasm terlalu berat untuk iPhone. ffmpeg dipakai untuk memverifikasi hasil gabungan dan membuat file uji.
   - Jika audio gagal dimuat, muncul pesan "Audio gagal dimuat, coba lagi" dan pemutar tidak macet.
 - Pindah halaman di dalam aplikasi **tidak menghentikan** audio, karena aplikasinya berupa SPA.

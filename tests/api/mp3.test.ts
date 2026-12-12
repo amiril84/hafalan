@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { concatMp3, parseMp3, readHeader, silenceFrames } from "../../src/app/lib/mp3";
+import { concatMp3, parseMp3, readHeader, repairFrames, silenceFrames } from "../../src/app/lib/mp3";
 
 /** File uji dibuat dengan ffmpeg (tests/fixtures/audio/README.md). */
 function fixture(name: string): Uint8Array {
@@ -61,7 +61,72 @@ describe("penggabung MP3 (Putar Semua, §6)", () => {
     expect(parseMp3(out).frames).toBe(51 + 33);
   });
 
+  it("frame potongan yang merujuk reservoir sebelum awal file dinetralkan (sumber bunyi cetek)", () => {
+    // Tiru file CDN: potong tone-b mulai frame ke-8, yang main_data_begin-nya > 0.
+    const raw = parseMp3(fixture("tone-b.mp3"), { repair: false }).data;
+    const offsets = frameOffsets(raw);
+    expect(mainDataBegin(raw, offsets[8])).toBeGreaterThan(0);
+    const cut = raw.slice(offsets[8]);
+    const before = frameOffsets(cut).map((o) => mainDataBegin(cut, o));
+    const { neutralized } = repairFrames(cut, 0, 0);
+    expect(neutralized).toBeGreaterThan(0);
+    // Frame yang dinetralkan: side-info nol (decoder mengeluarkan hening, bukan noise)
+    const after = frameOffsets(cut);
+    expect([...cut.subarray(4, 4 + 17)].every((x) => x === 0)).toBe(true);
+    // Setiap frame yang tersisa hanya merujuk data yang ada di file ini
+    let reservoir = 0;
+    for (const [k, o] of after.entries()) {
+      const h = readHeader(cut, o)!;
+      const mdb = mainDataBegin(cut, o);
+      if (mdb !== 0 || before[k] === 0) expect(mdb).toBeLessThanOrEqual(reservoir);
+      reservoir += h.length - 4 - 17;
+    }
+    // File utuh dari encoder tidak disentuh
+    expect(repairFrames(parseMp3(fixture("tone-a.mp3"), { repair: false }).data, 0, 0).neutralized).toBe(0);
+  });
+
+  it("awal dan akhir tiap ayat diberi fade lewat global_gain, bagian tengah tidak berubah", () => {
+    const raw = parseMp3(fixture("tone-b.mp3"), { repair: false }).data;
+    const fixed = parseMp3(fixture("tone-b.mp3")).data;
+    const gains = (d: Uint8Array) => frameOffsets(d).flatMap((o) => [gain(d, o, 0), gain(d, o, 1)]);
+    const g0 = gains(raw);
+    const g1 = gains(fixed);
+    expect(g1.length).toBe(g0.length);
+    const drop = g0.map((g, k) => g - g1[k]);
+    expect(drop[0]).toBe(Math.min(40, g0[0])); // granule pertama hampir senyap
+    expect(drop[drop.length - 1]).toBe(Math.min(40, g0[g0.length - 1])); // granule terakhir hampir senyap
+    expect(drop[1]).toBeLessThan(drop[0]);
+    expect(drop[drop.length - 2]).toBeLessThan(drop[drop.length - 1]);
+    expect(drop.slice(6, -12).every((x) => x === 0)).toBe(true);
+    expect(drop.every((x) => x >= 0)).toBe(true);
+  });
+
   it("menolak data yang bukan MP3", () => {
     expect(() => parseMp3(new TextEncoder().encode("<html>bukan audio</html>"))).toThrow();
   });
 });
+
+/** Posisi awal tiap frame dalam data yang sudah bersih (tanpa tag). */
+function frameOffsets(d: Uint8Array): number[] {
+  const out: number[] = [];
+  for (let at = 0; at + 4 <= d.length; ) {
+    const h = readHeader(d, at);
+    if (!h) break;
+    out.push(at);
+    at += h.length;
+  }
+  return out;
+}
+
+/** main_data_begin (9 bit) frame MPEG-1 tanpa CRC. */
+function mainDataBegin(d: Uint8Array, at: number): number {
+  return (d[at + 4] << 1) | (d[at + 5] >> 7);
+}
+
+/** global_gain granule g, frame MPEG-1 mono tanpa CRC: side-info 18 bit awal + 59 bit per granule, offset 21. */
+function gain(d: Uint8Array, at: number, g: number): number {
+  const pos = (at + 4) * 8 + 18 + g * 59 + 21;
+  let v = 0;
+  for (let k = 0; k < 8; k++) v = (v << 1) | ((d[(pos + k) >> 3] >> (7 - ((pos + k) & 7))) & 1);
+  return v;
+}

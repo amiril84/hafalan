@@ -3,6 +3,12 @@
  * frame audio tiap ayat disambung, tag ID3 dan header Xing/Info/VBRI dibuang, lalu disisipkan
  * frame hening berformat sama sebagai jeda pendek antar-ayat. Hasilnya satu file MP3 utuh
  * sehingga pemutaran mulus dan tetap berjalan saat layar terkunci.
+ *
+ * File per ayat di CDN adalah potongan dari rekaman satu surat, jadi frame pertamanya masih
+ * merujuk "bit reservoir" frame sebelumnya di rekaman asli (main_data_begin > 0). Bila disambung
+ * apa adanya, decoder membaca byte yang salah dan keluar bunyi "cetek" keras. Frame seperti itu
+ * dinetralkan (side-info nol = hening), lalu awal dan akhir tiap ayat diberi fade lewat
+ * global_gain per granule agar gema tidak terputus mendadak.
  */
 
 const BITRATES_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -63,7 +69,7 @@ export interface ParsedMp3 {
 }
 
 /** Ambil frame audio dari satu file MP3. Melempar galat bila tidak ada frame valid. */
-export function parseMp3(input: ArrayBuffer | Uint8Array): ParsedMp3 {
+export function parseMp3(input: ArrayBuffer | Uint8Array, options: ParseOptions = {}): ParsedMp3 {
   const b = input instanceof Uint8Array ? input : new Uint8Array(input);
   let i = 0;
   // ID3v2 (bisa lebih dari satu)
@@ -107,7 +113,116 @@ export function parseMp3(input: ArrayBuffer | Uint8Array): ParsedMp3 {
     data.set(b.subarray(s, e), o);
     o += e - s;
   }
+  if (options.repair !== false) repairFrames(data, options.fadeIn ?? FADE_IN, options.fadeOut ?? FADE_OUT);
   return { data, frames, duration: seconds, header: b.slice(firstAt, firstAt + 4), first };
+}
+
+export interface ParseOptions {
+  /** Netralkan frame tanpa reservoir & beri fade di ujung (default true). */
+  repair?: boolean;
+  /** Durasi fade-in/fade-out dalam detik. */
+  fadeIn?: number;
+  fadeOut?: number;
+}
+
+/** Fade bawaan: cukup panjang untuk menghaluskan gema yang terpotong, tidak memakan suara qari. */
+export const FADE_IN = 0.03;
+export const FADE_OUT = 0.12;
+/** Pelemahan maksimum per granule: 40 langkah × 1,5 dB = 60 dB. */
+const MAX_STEPS = 40;
+
+function getBits(b: Uint8Array, pos: number, n: number): number {
+  let v = 0;
+  for (let k = 0; k < n; k++) v = (v << 1) | ((b[(pos + k) >> 3] >> (7 - ((pos + k) & 7))) & 1);
+  return v;
+}
+
+function setBits(b: Uint8Array, pos: number, n: number, v: number): void {
+  for (let k = 0; k < n; k++) {
+    const bit = (v >> (n - 1 - k)) & 1;
+    const i = (pos + k) >> 3;
+    const m = 1 << (7 - ((pos + k) & 7));
+    b[i] = bit ? b[i] | m : b[i] & ~m;
+  }
+}
+
+/** Tata letak side-info Layer III untuk satu frame. */
+function sideInfo(h: FrameHeader) {
+  const mono = h.channelMode === 3;
+  const nch = mono ? 1 : 2;
+  if (h.version === 3) return { size: mono ? 17 : 32, nch, granules: 2, mdbBits: 9, head: 9 + (mono ? 5 : 3) + 4 * nch, block: 59 };
+  return { size: mono ? 9 : 17, nch, granules: 1, mdbBits: 8, head: 8 + (mono ? 1 : 2), block: 63 };
+}
+
+/** CRC-16 MPEG (poly 0x8005, awal 0xffff) atas byte 2–3 header + side-info. */
+function crc16(b: Uint8Array, at: number, siSize: number): number {
+  let crc = 0xffff;
+  const feed = (byte: number) => {
+    for (let k = 7; k >= 0; k--) {
+      const bit = ((byte >> k) & 1) ^ ((crc >> 15) & 1);
+      crc = (crc << 1) & 0xffff;
+      if (bit) crc ^= 0x8005;
+    }
+  };
+  feed(b[at + 2]);
+  feed(b[at + 3]);
+  for (let k = 0; k < siSize; k++) feed(b[at + 6 + k]);
+  return crc;
+}
+
+/**
+ * Perbaiki frame (in place): netralkan frame yang main_data_begin-nya menunjuk sebelum awal file,
+ * lalu turunkan global_gain di granule awal/akhir sebagai fade-in/fade-out.
+ */
+export function repairFrames(data: Uint8Array, fadeIn: number, fadeOut: number): { neutralized: number } {
+  type F = { at: number; h: FrameHeader; crc: boolean; si: ReturnType<typeof sideInfo>; live: boolean };
+  const list: F[] = [];
+  let reservoir = 0;
+  let neutralized = 0;
+  for (let at = 0; at + 4 <= data.length; ) {
+    const h = readHeader(data, at);
+    if (!h) break;
+    const crc = (data[at + 1] & 1) === 0;
+    const si = sideInfo(h);
+    const sAt = at + 4 + (crc ? 2 : 0);
+    const mdb = getBits(data, sAt * 8, si.mdbBits);
+    const live = mdb <= reservoir;
+    if (!live) {
+      data.fill(0, sAt, sAt + si.size);
+      neutralized++;
+    }
+    reservoir += h.length - 4 - (crc ? 2 : 0) - si.size;
+    list.push({ at, h, crc, si, live });
+    at += h.length;
+  }
+  // Daftar granule yang bisa didekode, untuk fade.
+  const granules: Array<{ f: F; g: number }> = [];
+  for (const f of list) if (f.live) for (let g = 0; g < f.si.granules; g++) granules.push({ f, g });
+  const sr = list[0]?.h.sampleRate ?? 44100;
+  const nIn = Math.min(Math.round((fadeIn * sr) / 576), granules.length >> 1);
+  const nOut = Math.min(Math.round((fadeOut * sr) / 576), granules.length - nIn);
+  const touched = new Set<F>();
+  const attenuate = (k: number, amp: number) => {
+    const steps = amp <= 0 ? MAX_STEPS : Math.min(MAX_STEPS, Math.round((-20 * Math.log10(amp)) / 1.5));
+    if (steps === 0) return;
+    const { f, g } = granules[k];
+    const base = (f.at + 4 + (f.crc ? 2 : 0)) * 8 + f.si.head;
+    for (let ch = 0; ch < f.si.nch; ch++) {
+      const pos = base + (g * f.si.nch + ch) * f.si.block + 21;
+      setBits(data, pos, 8, Math.max(0, getBits(data, pos, 8) - steps));
+    }
+    touched.add(f);
+  };
+  for (let k = 0; k < nIn; k++) attenuate(k, k / nIn);
+  for (let k = 0; k < nOut; k++) attenuate(granules.length - 1 - k, k / nOut);
+  // CRC harus dihitung ulang untuk frame berproteksi yang diubah.
+  for (const f of list) {
+    if (!f.crc || (f.live && !touched.has(f))) continue;
+    const c = crc16(data, f.at, f.si.size);
+    data[f.at + 4] = c >> 8;
+    data[f.at + 5] = c & 0xff;
+  }
+  return { neutralized };
 }
 
 function isTagAt(b: Uint8Array, i: number): boolean {
