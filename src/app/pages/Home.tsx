@@ -7,6 +7,7 @@ import type { HafalanItem, HafalanListResponse, HafalanStatus, RequestCard } fro
 import { Dialog } from "../components/Dialog";
 import { CardSkeleton, HafalanCard, ProgressBar, RequestCardView } from "../components/Hafalan";
 import { HeaderOrnament } from "../components/Logo";
+import { InstallHint } from "../components/Pwa";
 import { useToast } from "../components/Toast";
 import { Alert, Button, cx } from "../components/ui";
 import { api, ApiError } from "../lib/api";
@@ -241,6 +242,8 @@ function Beranda({
             ))}
           </div>
         </section>
+
+        <InstallHint />
 
         <div className="mt-5 flex items-center justify-between gap-3">
           <h2 className="text-[15px] font-bold">

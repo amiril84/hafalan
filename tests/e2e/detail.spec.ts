@@ -45,16 +45,16 @@ test.describe("Tahap 4 — Detail & progres", () => {
     await noHorizontalScroll(page);
 
     // Tandai ayat 200 → Proses 1/3, tersimpan di server
-    await page.getByRole("button", { name: "Tandai ayat 200 sudah hafal" }).click();
+    await page.getByRole("button", { name: "Tandai hafal ayat 200" }).click();
     await expect(progress).toContainText("1/3");
     await expect(progress).toContainText("Proses");
-    await expect(page.getByRole("button", { name: "Batalkan tanda hafal ayat 200" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Sudah hafal ayat 200" })).toHaveAttribute("aria-pressed", "true");
     await page.reload();
     await expect(page.getByTestId("detail-progress")).toContainText("1/3");
 
     // Semua ayat → Sudah hafal; batalkan satu → kembali Proses
-    await page.getByRole("button", { name: "Tandai ayat 201 sudah hafal" }).click();
-    await page.getByRole("button", { name: "Tandai ayat 202 sudah hafal" }).click();
+    await page.getByRole("button", { name: "Tandai hafal ayat 201" }).click();
+    await page.getByRole("button", { name: "Tandai hafal ayat 202" }).click();
     await expect(progress).toContainText("3/3");
     await expect(progress).toContainText("Sudah hafal");
 

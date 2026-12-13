@@ -116,7 +116,7 @@ function TafsirView({ item, n }: { item: HafalanItem; n: number }) {
         </div>
       </section>
 
-      <div className="sticky top-16 z-20 border-b border-border bg-bg/95 backdrop-blur supports-[backdrop-filter]:bg-bg/80">
+      <div className="sticky top-(--topbar-h) z-20 border-b border-border bg-bg/95 backdrop-blur supports-[backdrop-filter]:bg-bg/80">
         <div className="mx-auto flex max-w-4xl items-center gap-2 px-4 py-2.5 sm:px-6">
           <SourcePicker value={source} onChange={setSource} />
           <Toggle
@@ -325,7 +325,7 @@ function AyatNav({ to, label, n, dir }: { to: string | null; label: string; n: n
     );
   }
   return (
-    <Link to={to} className={cx(cls, "hover:bg-bg")} rel={dir} aria-label={`${label}: ayat ${n}`}>
+    <Link to={to} className={cx(cls, "hover:bg-bg")} rel={dir}>
       {inner}
     </Link>
   );

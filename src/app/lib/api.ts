@@ -10,6 +10,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Event window: detail `true` bila respons GET terakhir berasal dari cache offline service worker. */
+export const DATA_CACHED_EVENT = "hk:data-cached";
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body !== undefined && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
@@ -18,6 +21,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     res = await fetch(`/api${path}`, { ...init, headers, credentials: "same-origin" });
   } catch {
     throw new ApiError(0, "network_error", "Tidak dapat terhubung ke server. Periksa koneksi internet.");
+  }
+  if (!init.method || init.method === "GET") {
+    window.dispatchEvent(new CustomEvent(DATA_CACHED_EVENT, { detail: res.headers.get("X-HK-Cache") === "1" }));
   }
   const text = await res.text();
   const data = text ? safeJson(text) : undefined;

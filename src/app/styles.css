@@ -40,6 +40,9 @@
   --rejected: #9b2c2c;
   --rejected-bg: #fbe4e4;
 
+  /* Tinggi top bar + status bar iPhone (mode layar utama, status bar translucent). */
+  --topbar-h: calc(4rem + env(safe-area-inset-top));
+
   color-scheme: light;
 }
 
@@ -162,9 +165,15 @@
 }
 
 @keyframes pop {
-  0% { transform: scale(1); }
-  45% { transform: scale(1.18); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

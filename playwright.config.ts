@@ -17,6 +17,9 @@ export default defineConfig({
     trace: "off",
     locale: "id-ID",
     permissions: ["clipboard-read", "clipboard-write"],
+    // Service worker (PWA) diblokir agar page.route & alur data tetap deterministik;
+    // tests/e2e/pwa.spec.ts mengizinkannya secara khusus.
+    serviceWorkers: "block",
   },
   projects: [
     // Login admin sekali lewat UI; sesi dipakai ulang (batas OTP per email/IP tetap dihormati).

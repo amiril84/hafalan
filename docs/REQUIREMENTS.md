@@ -6,7 +6,7 @@
 | **Tanggal** | 12 Desember 2026 |
 | **URL produksi** | `https://hafalanku.masaril.dev` |
 | **Repository** | `github.com/amiril84/hafalan` |
-| **Status** | Semua keputusan sudah diambil — siap implementasi |
+| **Status** | Tahap 1–8 selesai — siap dipakai |
 
 ### Riwayat perubahan
 
@@ -16,6 +16,7 @@
 | 1.1 | Setiap pengguna punya daftar hafalan sendiri; daftar admin menjadi **Master Hafalan** yang bisa diikuti; user bisa mengajukan hafalan baru dengan approval admin; notifikasi email; mode tambah "Satu surat"; Tema A; tiga sumber tafsir. |
 | 1.1a | Tafsir As-Sa'di dihapus atas permintaan pengguna; tinggal Al-Mukhtashar (default) dan Kemenag (migrasi 0006). |
 | 1.1b | Tahap 7: form Ajukan/Tambah ke Master, tab Permintaan & Pengguna, email notifikasi, audio rentang panjang diunduh bertahap. |
+| 1.1c | Tahap 8: PWA (manifest, service worker, offline, panduan pasang), audit aksesibilitas otomatis (axe, terang & gelap), uji lintas perangkat, landing diperbarui (dua qari). |
 
 ---
 
@@ -845,6 +846,16 @@ Seeding dijalankan sebagai migrasi D1 (`migrations/0002_seed_master.sql`) yang i
 - Service worker meng-cache *app shell* dan data surat yang pernah dibuka, sehingga daftar hafalan dan teks ayat tetap bisa dibuka saat koneksi lemah. Audio memerlukan koneksi.
 - Ada panduan singkat pemasangan di iPhone (banner sekali tampil).
 
+Catatan implementasi (Tahap 8):
+- `public/manifest.webmanifest` (start_url `/beranda`, ikon 192/512 + maskable), `apple-touch-icon` 180 px, status bar `black-translucent`. Top bar dan toolbar menempel memakai `--topbar-h` (= 4rem + `safe-area-inset-top`) agar tidak tertutup status bar saat dibuka dari layar utama.
+- `public/sw.js` (tanpa pustaka):
+  - Halaman: jaringan dulu (batas 3,5 detik), lalu shell dari cache. Deploy baru langsung terpakai saat online.
+  - Aset ber-hash & font: cache dulu.
+  - `/api/quran/*`: cache dulu (teks tidak berubah).
+  - Data pribadi (`/api/me`, `/api/hafalan`, detail, `/api/master`, `/api/requests`): jaringan dulu (batas 4 detik), lalu cache dengan header `X-HK-Cache: 1`. Aplikasi menampilkan penanda "Sedang offline / Koneksi lambat — menampilkan data yang tersimpan".
+  - Cache data pribadi dihapus saat **Keluar** dan saat `/api/me` menjawab 401. Audio, auth, admin, dan semua permintaan non-GET tidak disentuh service worker.
+- Panduan pasang tampil di Beranda: iPhone/iPad berisi langkah Bagikan → Tambah ke Layar Utama; Chrome/Edge/Android berisi tombol "Pasang aplikasi" (`beforeinstallprompt`). Setelah ditutup tidak tampil lagi di perangkat itu.
+
 ### 13.3 UI & Tampilan — Tema A "Hijau Emas Klasik"
 
 | Token | Terang | Keterangan |
@@ -883,6 +894,8 @@ Seeding dijalankan sebagai migrasi D1 (`migrations/0002_seed_master.sql`) yang i
 - Kontras warna minimal WCAG AA (4,5:1).
 - Semua kontrol bisa dioperasikan dengan keyboard, fokus terlihat, dan ikon diberi `aria-label`.
 - Status hafalan dan status permintaan dibedakan dengan **ikon dan teks**, bukan hanya warna.
+
+Catatan implementasi (Tahap 8): `tests/e2e/a11y.spec.ts` menjalankan axe-core (WCAG 2.1 A/AA, termasuk kontras) di semua halaman, dalam tema terang dan gelap, untuk iPhone dan desktop. Nama aksesibel mengikuti teks yang terlihat: card hafalan dibacakan "Al-Baqarah 183–188, Master, Proses, 2 dari 6 ayat hafal", dan tombol tandai hafal bernama "Tandai hafal ayat N" / "Sudah hafal ayat N" dengan `aria-pressed`. `tests/e2e/devices.spec.ts` memeriksa semua halaman tanpa scroll horizontal di iPhone SE, iPhone Pro Max, iPad portrait & landscape, dan laptop 1280 px.
 
 ### 13.7 Keamanan & Privasi
 

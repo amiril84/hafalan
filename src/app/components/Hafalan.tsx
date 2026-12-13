@@ -19,7 +19,17 @@ const STATUS_STYLE: Record<HafalanStatus, { chip: string; bar: string }> = {
 export function StatusIcon({ status, size = 14 }: { status: HafalanStatus; size?: number }) {
   if (status === "hafal")
     return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
         <path d="M5 12l5 5L20 7" />
       </svg>
     );
@@ -46,17 +56,26 @@ export function StatusChip({ status }: { status: HafalanStatus }) {
   );
 }
 
-export function ProgressBar({ value, total, className, barClass = "bg-primary dark:bg-accent", label }: { value: number; total: number; className?: string; barClass?: string; label?: string }) {
+/** Bar progres. Tanpa `label` → dekoratif (angkanya sudah tertulis di dekatnya), disembunyikan dari pembaca layar. */
+export function ProgressBar({
+  value,
+  total,
+  className,
+  barClass = "bg-primary dark:bg-accent",
+  label,
+}: {
+  value: number;
+  total: number;
+  className?: string;
+  barClass?: string;
+  label?: string;
+}) {
   const pct = total > 0 ? Math.round((value / total) * 100) : 0;
+  const a11y = label
+    ? ({ role: "progressbar", "aria-valuemin": 0, "aria-valuemax": total, "aria-valuenow": value, "aria-label": label } as const)
+    : ({ "aria-hidden": true } as const);
   return (
-    <div
-      role="progressbar"
-      aria-valuemin={0}
-      aria-valuemax={total}
-      aria-valuenow={value}
-      aria-label={label}
-      className={cx("overflow-hidden rounded-full bg-track", className ?? "h-2")}
-    >
+    <div {...a11y} className={cx("overflow-hidden rounded-full bg-track", className ?? "h-2")}>
       <div className={cx("h-full rounded-full transition-[width] duration-500", barClass)} style={{ width: `${pct}%` }} />
     </div>
   );
@@ -81,7 +100,7 @@ function SurahTitle({ surah }: { surah: number }) {
   return (
     <div className="flex items-baseline justify-between gap-2">
       <span className="truncate text-base font-bold">{s?.name ?? `Surat ${surah}`}</span>
-      <span lang="ar" dir="rtl" className="arabic flex-none text-xl leading-none">
+      <span lang="ar" dir="rtl" aria-hidden="true" className="arabic flex-none text-xl leading-none">
         {s?.arabic}
       </span>
     </div>
@@ -157,13 +176,21 @@ export function MenuItem({ onClick, children, danger }: { onClick: () => void; c
 /** Card hafalan di Beranda (§4.3). */
 export function HafalanCard({ item, onDelete, deleteLabel }: { item: HafalanItem; onDelete?: () => void; deleteLabel: string }) {
   return (
-    <li className="flex items-center gap-2 rounded-[18px] border border-border bg-surface py-3.5 pl-4 pr-3 transition hover:border-primary/30 dark:hover:border-accent/40" data-testid="hafalan-card" data-status={item.status}>
-      <Link to={hafalanPath(item)} className="flex min-w-0 flex-1 items-center gap-3.5 rounded-xl" aria-label={`${formatHafalan(item)}, ${STATUS_LABEL[item.status]}, ${item.memorized} dari ${item.ayatCount} ayat`}>
+    <li
+      className="flex items-center gap-2 rounded-[18px] border border-border bg-surface py-3.5 pl-4 pr-3 transition hover:border-primary/30 dark:hover:border-accent/40"
+      data-testid="hafalan-card"
+      data-status={item.status}
+    >
+      <Link to={hafalanPath(item)} className="flex min-w-0 flex-1 items-center gap-3.5 rounded-xl">
         <SurahBadge surah={item.surah} />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <SurahTitle surah={item.surah} />
+          {/* Nama aksesibel: "Al-Baqarah 183–188, Master, Proses, 2 dari 6 ayat hafal". */}
+          <span className="sr-only">{formatHafalan(item)},</span>
+          <div aria-hidden="true">
+            <SurahTitle surah={item.surah} />
+          </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
-            <span>{rangeLine(item)}</span>
+            <span aria-hidden="true">{rangeLine(item)}</span>
             <span
               className={cx(
                 "rounded-md px-1.5 py-px text-[11px] font-bold uppercase tracking-wide",
@@ -171,13 +198,19 @@ export function HafalanCard({ item, onDelete, deleteLabel }: { item: HafalanItem
               )}
             >
               {item.source === "pribadi" ? "Pribadi" : "Master"}
+              <span className="sr-only">,</span>
             </span>
           </div>
           <div className="flex items-center gap-2.5">
             <StatusChip status={item.status} />
             <ProgressBar value={item.memorized} total={item.ayatCount} className="h-[5px] flex-1" barClass={STATUS_STYLE[item.status].bar} />
             <span className="text-xs font-semibold text-muted">
-              {item.memorized}/{item.ayatCount}
+              <span aria-hidden="true">
+                {item.memorized}/{item.ayatCount}
+              </span>
+              <span className="sr-only">
+                , {item.memorized} dari {item.ayatCount} ayat hafal
+              </span>
             </span>
           </div>
         </div>

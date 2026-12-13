@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Hafalan Ku",
+  "short_name": "Hafalan Ku",
+  "description": "Menghafal ayat-ayat pilihan Al-Qur'an dengan murattal, terjemahan, dan tafsir.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "/beranda",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F6F1E4",
+  "theme_color": "#0F3D2E",
+  "categories": ["education", "books"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

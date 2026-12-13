@@ -75,9 +75,15 @@ Aplikasi ini bersifat **privat**. Hanya orang yang diundang admin yang bisa mend
 - **Undangan**: buat undangan dengan label dan masa berlaku; salin pesan WhatsApp, link, atau kode; cabut undangan.
 - **Pengguna**: progres tiap pengguna, perangkat dan sesi aktif, **nonaktifkan / aktifkan** akun, serta **keluarkan dari semua perangkat**.
 
+### Aplikasi di layar utama (PWA)
+- Bisa dipasang di layar utama iPhone/iPad (Safari → **Bagikan** → **Tambah ke Layar Utama**) maupun Android/desktop (tombol **Pasang aplikasi**). Aplikasi terbuka layar penuh, seperti aplikasi biasa.
+- **Tetap bisa dibuka saat sinyal lemah atau offline**: daftar hafalan, teks ayat, terjemahan, dan tafsir yang pernah dibuka tersimpan di perangkat. Audio dan perubahan (misalnya tandai hafal) tetap memerlukan koneksi.
+- Data pribadi yang tersimpan untuk offline dihapus saat keluar.
+
 ### Lain-lain
 - **Notifikasi email**: OTP, permintaan baru (ke admin), serta permintaan disetujui atau ditolak (ke pengguna).
 - Tema **Terang / Gelap / Ikuti sistem**.
+- Aksesibilitas: lolos audit WCAG 2.1 AA otomatis (axe) di tema terang dan gelap, bisa dioperasikan dengan keyboard, area sentuh minimal 44 px.
 - Responsif: 1 kolom di ponsel, 2 di tablet, 3 di desktop, dengan *safe area* iPhone.
 
 ---
@@ -117,7 +123,7 @@ Riwayat semua permintaan ada di menu akun → **Permintaan saya**.
 2. Ketuk ▶ di samping ayat untuk mendengarkan. Atur pengulangan (1×/2×/3×) pada tombol di sebelahnya.
 3. Ketuk **Putar Semua** untuk mendengarkan seluruh rentang, dan atur jumlah putarannya.
 4. Nyalakan **Mode Murajaah** untuk menguji diri. Teks Arab buram; ketuk ayat untuk melihatnya.
-5. Setelah hafal, ketuk ✓ **Tandai hafal** pada ayat itu. Ketuk lagi untuk membatalkan.
+5. Setelah hafal, ketuk ✓ **Tandai hafal** pada ayat itu (berubah menjadi **Sudah hafal**). Ketuk lagi untuk membatalkan.
 6. Ketuk 📖 untuk membaca **tafsir** ayat.
 
 Qari dipilih di menu akun, atau di panel **Settings** pada ponsel. Pilihan tampilan disimpan di perangkat.
@@ -126,7 +132,7 @@ Qari dipilih di menu akun, atau di panel **Settings** pada ponsel. Pilihan tampi
 
 Di card, ketuk **⋯** lalu **Hapus dari daftarku**. Progres ayat tetap tersimpan jika suatu saat hafalan itu ditambahkan lagi.
 
-> **Tips iPhone:** buka situs di Safari → **Bagikan** → **Tambah ke Layar Utama** agar terasa seperti aplikasi.
+> **Tips iPhone:** buka situs di Safari → **Bagikan** → **Tambah ke Layar Utama** agar terasa seperti aplikasi. Panduan ini juga muncul sekali di Beranda.
 
 ### Untuk admin
 
@@ -158,6 +164,7 @@ Admin adalah akun dengan email yang sama dengan secret `ADMIN_EMAIL`. Akunnya di
 | Email | Cloudflare Email Service (binding `send_email`) |
 | Pembatasan laju | Workers Rate Limiting bindings |
 | Tugas terjadwal | Cron Trigger harian untuk membersihkan OTP dan sesi kedaluwarsa |
+| PWA | Web App Manifest + service worker buatan sendiri (`public/sw.js`), tanpa pustaka |
 | Font | Plus Jakarta Sans (UI), LPMQ Isep Misbah (teks Arab), Amiri Quran (cadangan); semuanya di-*host* sendiri |
 | Tes | Vitest + `@cloudflare/vitest-pool-workers` (API), Playwright (E2E iPhone & desktop) |
 | CI/CD | Workers Builds: deploy otomatis setiap push ke `main` |
@@ -217,14 +224,15 @@ hafalan/
 │   │   │   ├── Tafsir.tsx      # /hafalan/:surah/:range/tafsir/:ayat
 │   │   │   ├── NotFound.tsx
 │   │   │   └── admin/          # /admin/{master,permintaan,undangan,pengguna}
-│   │   ├── components/         # TopBar, AppShell, MiniPlayer, AudioControls, Dialog,
-│   │   │                       # Toast, OtpForm, AccountMenu, AyatParts, Hafalan, ui …
+│   │   ├── components/         # TopBar, AppShell, MiniPlayer, AudioControls, Dialog, Toast,
+│   │   │                       # OtpForm, AccountMenu, AyatParts, Hafalan, Pwa, ui …
 │   │   └── lib/
 │   │       ├── api.ts, useApi.ts   # klien fetch + hook data
 │   │       ├── auth.tsx            # konteks sesi/pengguna
 │   │       ├── player.ts           # mesin pemutar audio + Media Session
 │   │       ├── mp3.ts              # parser & penggabung frame MP3
 │   │       ├── prefs.ts, theme.ts  # preferensi perangkat & tema
+│   │       ├── pwa.ts              # daftar service worker, ajakan pasang, hapus cache saat keluar
 │   │       └── clipboard.ts, format.ts
 │   │
 │   ├── worker/                 # Backend Cloudflare Worker
@@ -256,7 +264,7 @@ hafalan/
 │   ├── gen-surahs.mjs          # buat src/shared/surahs.ts dari equran.id
 │   ├── gen-tafsir-groups.mjs   # buat src/shared/tafsir-groups.ts
 │   └── audio-check.mts         # verifikasi hasil gabungan MP3 dengan ffmpeg
-├── public/                     # _headers, favicon, ikon, font LPMQ
+├── public/                     # _headers, manifest.webmanifest, sw.js, favicon, ikon, font LPMQ
 ├── docs/                       # Spesifikasi & panduan (lihat di bawah)
 ├── wrangler.jsonc              # Konfigurasi Worker: D1, Email, rate limit, cron, domain
 ├── vite.config.ts, vitest.config.ts, playwright.config.ts
@@ -378,7 +386,12 @@ npm run test:e2e
 ```
 
 - **Vitest** (`tests/api`) berjalan di runtime Workers yang sebenarnya dengan D1 lokal. Cakupannya: auth/OTP, undangan, hafalan, Master, progres, permintaan, admin, proxy Qur'an/tafsir/audio, parser MP3, pembersihan terjadwal, dan pencarian surat.
-- **Playwright** (`tests/e2e`) menjalankan alur utama di dua viewport, **iPhone** dan **desktop**, terhadap `wrangler dev` di port 8788 dengan state terpisah (`.wrangler/e2e`). File `*.last.ts` mengubah Master, jadi dijalankan paling akhir dan berurutan.
+- **Playwright** (`tests/e2e`) menjalankan alur utama di dua viewport, **iPhone** dan **desktop**, terhadap `wrangler dev` di port 8788 dengan state terpisah (`.wrangler/e2e`). File `*.last.ts` mengubah Master, jadi dijalankan paling akhir dan berurutan. Selain alur fitur, ada:
+  - `a11y.spec.ts`: audit axe-core (WCAG 2.1 AA) semua halaman di tema terang dan gelap, plus fokus keyboard.
+  - `devices.spec.ts`: semua halaman tanpa scroll horizontal di iPhone SE, iPhone Pro Max, iPad (portrait & landscape), dan laptop.
+  - `pwa.spec.ts`: manifest & ikon, mode offline lewat service worker, dan panduan pasang di iPhone.
+
+  Service worker diblokir di tes lain agar hasilnya deterministik.
 
 ---
 

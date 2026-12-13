@@ -272,12 +272,13 @@ export function AjukanPage() {
 /** Input angka dengan tombol − / +, dibatasi min…max; keyboard angka di iPhone. */
 function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
   const id = useId();
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
+  // Teks yang sedang diketik hanya disimpan selama input fokus; selain itu selalu = value.
+  // (Tanpa useEffect penyelaras: perubahan dari stepper lain tidak bisa menimpa ketikan.)
+  const [draft, setDraft] = useState<string | null>(null);
   const clamp = (v: number) => Math.min(max, Math.max(min, Number.isFinite(v) ? Math.round(v) : min));
   const commit = (raw: string) => {
+    setDraft(null);
     const v = clamp(Number(raw));
-    setText(String(v));
     if (v !== value) onChange(v);
   };
   const stepBtn = "flex size-11 flex-none items-center justify-center rounded-full border border-border bg-surface hover:bg-bg disabled:opacity-40";
@@ -296,10 +297,11 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
           inputMode="numeric"
           pattern="[0-9]*"
           autoComplete="off"
-          value={text}
+          value={draft ?? String(value)}
+          onFocus={() => setDraft(String(value))}
           onChange={(e) => {
             const raw = e.target.value.replace(/\D/g, "").slice(0, 3);
-            setText(raw);
+            setDraft(raw);
             const v = Number(raw);
             if (raw && v >= min && v <= max) onChange(v);
           }}

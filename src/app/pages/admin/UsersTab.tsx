@@ -61,11 +61,11 @@ export function AdminUsersTab() {
       )}
       {data && (
         <>
-          {/* Ponsel: card */}
-          <ul className="flex flex-col gap-2.5 md:hidden" data-testid="user-cards">
+          {/* Ponsel & tablet: card */}
+          <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:hidden" data-testid="user-cards">
             {data.users.map((u) => (
               <li key={u.id}>
-                <Link to={`/admin/pengguna/${u.id}`} className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 hover:bg-bg">
+                <Link to={`/admin/pengguna/${u.id}`} className="flex h-full items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 hover:bg-bg">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate font-bold">{u.name}</p>
@@ -84,8 +84,8 @@ export function AdminUsersTab() {
               </li>
             ))}
           </ul>
-          {/* Desktop: tabel */}
-          <div className="overflow-x-auto rounded-2xl border border-border bg-surface max-md:hidden">
+          {/* Desktop (≥ 1024 px): tabel */}
+          <div className="overflow-x-auto rounded-2xl border border-border bg-surface max-lg:hidden">
             <table className="w-full text-left text-sm" data-testid="user-table">
               <thead className="border-b border-border text-xs uppercase tracking-wide text-muted">
                 <tr>

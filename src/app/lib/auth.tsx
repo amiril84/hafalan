@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, ApiError } from "./api";
 import { player } from "./player";
+import { clearPrivateCache } from "./pwa";
 
 export interface Me {
   id: string;
@@ -47,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api("/auth/logout", { method: "POST" });
     } finally {
       player.stop();
+      await clearPrivateCache();
       setLoggedOut(true);
       setMe(null);
     }

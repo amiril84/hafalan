@@ -340,7 +340,7 @@ function Toolbar(props: {
 }) {
   const pauseAll = props.allRunning && props.active;
   return (
-    <div className="sticky top-16 z-20 border-b border-border bg-bg/95 backdrop-blur supports-[backdrop-filter]:bg-bg/80">
+    <div className="sticky top-(--topbar-h) z-20 border-b border-border bg-bg/95 backdrop-blur supports-[backdrop-filter]:bg-bg/80">
       <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2 px-4 py-2.5 sm:px-6">
         <div className="max-sm:hidden">
           <ViewControls {...props} />
@@ -434,7 +434,7 @@ function AyatList(props: {
             <li
               key={a.n}
               id={`ayat-${a.n}`}
-              className="ayat-row -mx-4 flex scroll-mt-36 flex-col gap-3 px-4 py-5 transition-colors sm:-mx-6 sm:px-6"
+              className="ayat-row -mx-4 flex scroll-mt-[calc(9rem+env(safe-area-inset-top))] flex-col gap-3 px-4 py-5 transition-colors sm:-mx-6 sm:px-6"
               data-testid="ayat"
               data-ayat={a.n}
               data-memorized={done}
@@ -493,7 +493,8 @@ function AyatList(props: {
                 <button
                   type="button"
                   aria-pressed={done}
-                  aria-label={done ? `Batalkan tanda hafal ayat ${a.n}` : `Tandai ayat ${a.n} sudah hafal`}
+                  aria-label={done ? `Sudah hafal ayat ${a.n}` : `Tandai hafal ayat ${a.n}`}
+                  title={done ? "Ketuk lagi untuk membatalkan" : undefined}
                   onClick={() => props.onToggle(a.n)}
                   disabled={props.pending.has(a.n)}
                   className={cx(

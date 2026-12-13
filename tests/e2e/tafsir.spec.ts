@@ -73,7 +73,7 @@ test.describe("Tahap 6 — Tafsir", () => {
     await expect(page.getByTestId("mini-player")).toContainText("Al-Baqarah 201");
 
     // Navigasi ayat, terbatas pada rentang
-    await page.getByRole("link", { name: "Ayat berikutnya: ayat 202" }).click();
+    await page.getByRole("link", { name: "Ayat berikutnya Ayat 202" }).click();
     await expect(page).toHaveURL("/hafalan/2/200-202/tafsir/202");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tafsir QS. Al-Baqarah [2]: 202");
     await expect(page.getByRole("link", { name: "Ayat berikutnya (tidak ada)" })).toHaveAttribute("aria-disabled", "true");
@@ -85,7 +85,9 @@ test.describe("Tahap 6 — Tafsir", () => {
     await ctx.close();
   });
 
-  test("galat dan batas: tafsir gagal lalu coba lagi, kelompok ayat, pilihan lama As-Sa'di, ayat di luar rentang, hafalan bukan milik user", async ({ browser }, info) => {
+  test("galat dan batas: tafsir gagal lalu coba lagi, kelompok ayat, pilihan lama As-Sa'di, ayat di luar rentang, hafalan bukan milik user", async ({
+    browser,
+  }, info) => {
     const { ctx, page } = await newUser(browser, info);
     await addMaster(page, info, M(3)); // Al-Baqarah 255
     // Pilihan As-Sa'di yang tersimpan dari versi sebelumnya kembali ke default Al-Mukhtashar
@@ -94,7 +96,11 @@ test.describe("Tahap 6 — Tafsir", () => {
     let fail = true;
     await page.route("**/api/quran/tafsir/mukhtashar/2/255", (route) =>
       fail
-        ? route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "tafsir_unavailable", message: "Tafsir sedang tidak dapat dimuat. Coba lagi sebentar lagi." }) })
+        ? route.fulfill({
+            status: 502,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "tafsir_unavailable", message: "Tafsir sedang tidak dapat dimuat. Coba lagi sebentar lagi." }),
+          })
         : route.fulfill({
             status: 200,
             contentType: "application/json",
@@ -110,7 +116,9 @@ test.describe("Tahap 6 — Tafsir", () => {
     fail = false;
     await page.getByRole("button", { name: "Coba lagi" }).click();
     // Kelompok ayat yang dibahas sekaligus oleh sumber
-    await expect(page.getByTestId("tafsir-group")).toHaveText("Al-Mukhtashar membahas ayat 254–255 sekaligus. Penjelasan di bawah ini berlaku untuk ayat-ayat tersebut.");
+    await expect(page.getByTestId("tafsir-group")).toHaveText(
+      "Al-Mukhtashar membahas ayat 254–255 sekaligus. Penjelasan di bawah ini berlaku untuk ayat-ayat tersebut.",
+    );
     await expect(page.getByTestId("tafsir-text")).toHaveText("Tafsir gabungan ayat 254 dan 255.");
     await page.getByRole("button", { name: "Salin Tafsir" }).click();
     expect(await clipboard(page)).toContain("Tafsir Al-Mukhtashar — QS. Al-Baqarah [2]: 255 (ayat 254–255)");

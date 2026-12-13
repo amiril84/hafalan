@@ -27,8 +27,8 @@ export function TopBar() {
   }
 
   return (
-    <header className="sticky top-0 z-40 bg-primary text-primary-ink shadow-[0_1px_0_rgba(0,0,0,0.08)]">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-1 px-3 pt-[env(safe-area-inset-top)] sm:px-6">
+    <header className="sticky top-0 z-40 bg-primary pt-[env(safe-area-inset-top)] text-primary-ink shadow-[0_1px_0_rgba(0,0,0,0.08)]">
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-1 px-3 sm:px-6">
         {!isHome && (
           <button
             type="button"

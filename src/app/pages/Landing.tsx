@@ -5,7 +5,7 @@ import { Spinner } from "../components/ui";
 import { useAuth } from "../lib/auth";
 
 const FEATURES = [
-  { icon: Headphones, title: "Murattal as-Sudais", text: "Putar per ayat atau semua, dengan pengulangan 1×/2×/3×." },
+  { icon: Headphones, title: "Murattal pilihan qari", text: "As-Sudais atau asy-Syuraim; putar per ayat atau semua, dengan pengulangan 1×/2×/3×." },
   { icon: BookOpen, title: "Terjemahan & tafsir", text: "Al-Mukhtashar dan Kemenag per ayat." },
   { icon: Repeat, title: "Catat progres", text: "Tandai ayat yang sudah hafal dan pantau kemajuanmu." },
   { icon: Smartphone, title: "Di layar utama ponsel", text: "Pasang seperti aplikasi di iPhone dan Android." },
@@ -82,7 +82,10 @@ export function Landing() {
 
       <footer className="border-t border-border px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 text-center text-xs text-muted">
         <p>Akses khusus undangan.</p>
-        <p className="mt-1">Data Al-Qur'an, terjemahan, dan audio: equran.id · Tafsir Al-Mukhtashar: QuranEnc via spa5k/tafsir_api</p>
+        <p className="mt-1">
+          Data Al-Qur'an, terjemahan, Tafsir Kemenag, dan audio: equran.id &amp; everyayah.com · Tafsir Al-Mukhtashar: QuranEnc via spa5k/tafsir_api · Font
+          mushaf LPMQ Isep Misbah: LPMQ Kemenag RI
+        </p>
       </footer>
     </div>
   );
